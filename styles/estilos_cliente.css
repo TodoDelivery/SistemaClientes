@@ -224,6 +224,18 @@ body {
   pointer-events: none;
 }
 
+/* El logo y el texto aparecen recién si la carga tarda: al pasar de una pestaña a otra con la página
+   precargada (o con buena conexión) se va directo al contenido, sin el destello del logo.
+   El fondo sí está desde el principio, para tapar el contenido todavía vacío. */
+#cargandoPagina > * {
+  animation: aparecer-carga 0.25s ease-out 0.35s both;
+}
+
+@keyframes aparecer-carga {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* Al navegar entre páginas (navegadores con View Transitions) las barras quedan quietas y el resto se funde */
 @view-transition {
   navigation: auto;

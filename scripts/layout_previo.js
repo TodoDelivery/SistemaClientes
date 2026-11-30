@@ -30,6 +30,76 @@
     { id: 'perfil', href: 'configuracion.html', texto: 'Perfil', icono: null }
   ];
 
+  // Clases de una pestaña activa o inactiva. Están escritas completas para que Tailwind las vea al compilar.
+  // marcarPestana() las usa para cambiar la pestaña al instante cuando se la toca.
+  const ESTILO_PESTANA = {
+    activa: {
+      enlace: 'text-brand-accent',
+      circulo: 'w-14 h-14 -mt-6 bg-brand-accent text-white ring-4 ring-brand-surface shadow-lg shadow-brand-accent/40',
+      avatar: 'border-brand-surface'
+    },
+    inactiva: {
+      enlace: 'text-brand-textMuted hover:text-brand-dark',
+      circulo: 'w-8 h-8',
+      avatar: 'border-brand-border'
+    }
+  };
+  const clases = (texto) => texto.split(' ');
+
+  function marcarPestana(enlace, activa) {
+    const quitar = ESTILO_PESTANA[activa ? 'inactiva' : 'activa'];
+    const poner = ESTILO_PESTANA[activa ? 'activa' : 'inactiva'];
+    const cambiar = (el, clave) => {
+      if (!el) return;
+      el.classList.remove(...clases(quitar[clave]));
+      el.classList.add(...clases(poner[clave]));
+    };
+    cambiar(enlace, 'enlace');
+    cambiar(enlace.querySelector('[data-circulo]'), 'circulo');
+    cambiar(enlace.querySelector('#avatarCuenta'), 'avatar');
+  }
+
+  /** Deja resaltada la pestaña `idActiva` (sin volver a pintar la barra: se conserva la foto del perfil) */
+  function resaltar(barra, idActiva) {
+    barra.querySelectorAll('a[data-pestana]').forEach(a => marcarPestana(a, a.dataset.pestana === idActiva));
+  }
+
+  // Al tocar otra pestaña se resalta enseguida, mientras el navegador trae la página nueva.
+  // aria-current no se mueve: sigue indicando la página que está abierta.
+  function escucharToques(barra) {
+    if (barra.dataset.escuchando === '1') return;
+    barra.dataset.escuchando = '1';
+    barra.addEventListener('click', (e) => {
+      const enlace = e.target.closest('a[data-pestana]');
+      if (!enlace || enlace.getAttribute('aria-current') === 'page') return;
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      resaltar(barra, enlace.dataset.pestana);
+    });
+    // Si el navegador vuelve a esta página desde su caché (botón Atrás), la pestaña resaltada es la de acá
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted && document.body.dataset.pestana) resaltar(barra, document.body.dataset.pestana);
+    });
+  }
+
+  // Precarga: apenas el dedo apoya una pestaña, el navegador empieza a armar esa página por detrás
+  // (descarga, módulos, sesión y datos), así al soltar aparece lista. Solo Chrome/Edge; el resto lo ignora.
+  // La regla usa data-actual (que no cambia al tocar) para no cancelar la precarga de la pestaña tocada.
+  function precargarPestanas() {
+    if (document.querySelector('script[data-precarga-pestanas]')) return;
+    if (!HTMLScriptElement.supports?.('speculationrules')) return;
+    const reglas = document.createElement('script');
+    reglas.type = 'speculationrules';
+    reglas.dataset.precargaPestanas = '1';
+    reglas.textContent = JSON.stringify({
+      prerender: [{
+        source: 'document',
+        where: { selector_matches: '#barraInferior a[data-pestana]:not([data-actual])' },
+        eagerness: 'moderate'
+      }]
+    });
+    document.head.append(reglas);
+  }
+
   function pintar(pestanaActiva, titulo) {
     const appBar = document.getElementById('appBar');
     const barra = document.getElementById('barraInferior');
@@ -61,6 +131,7 @@
       <div class="relative mx-auto max-w-md grid grid-cols-5 grid-rows-1 rounded-full bg-brand-surface border border-brand-border shadow-[0_10px_30px_rgba(15,23,42,0.28)] pointer-events-auto" style="height: var(--alto-nav)">
         ${PESTANAS.map(p => {
           const activa = p.id === pestanaActiva;
+          const estilo = ESTILO_PESTANA[activa ? 'activa' : 'inactiva'];
           const pulso = p.id === 'seguimiento'
             ? `<span id="tabTrackingPulse" class="hidden absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-brand-accent ring-2 ring-brand-surface">
                  <span class="absolute inset-0 rounded-full bg-brand-accent animate-ping"></span>
@@ -69,11 +140,11 @@
             : '';
           // El círculo activo va en posición absoluta: sube sin agrandar la fila ni sacar el texto de la barra
           return `
-            <a href="${p.href}" ${activa ? 'aria-current="page"' : ''}
-              class="relative h-full min-w-0 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold leading-tight transition-colors ${activa ? 'text-brand-accent' : 'text-brand-textMuted hover:text-brand-dark'}">
-              <span class="relative w-8 h-8 flex items-center justify-center">
-                <span class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full transition-all duration-300 ease-out ${activa ? 'w-14 h-14 -mt-6 bg-brand-accent text-white ring-4 ring-brand-surface shadow-lg shadow-brand-accent/40' : 'w-8 h-8'}">
-                  ${p.icono ? svg(p.icono) : `<span id="avatarCuenta" class="w-full h-full rounded-full overflow-hidden bg-brand-surfaceLight text-[11px] font-extrabold text-brand-accent flex items-center justify-center border-2 ${activa ? 'border-brand-surface' : 'border-brand-border'}"></span>`}
+            <a href="${p.href}" data-pestana="${p.id}" ${activa ? 'aria-current="page" data-actual' : ''}
+              class="group relative h-full min-w-0 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold leading-tight transition-colors ${estilo.enlace}">
+              <span class="relative w-8 h-8 flex items-center justify-center transition-transform duration-150 group-active:scale-90">
+                <span data-circulo class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full transition-all duration-300 ease-out ${estilo.circulo}">
+                  ${p.icono ? svg(p.icono) : `<span id="avatarCuenta" class="w-full h-full rounded-full overflow-hidden bg-brand-surfaceLight text-[11px] font-extrabold text-brand-accent flex items-center justify-center border-2 ${estilo.avatar}"></span>`}
                 </span>
                 ${pulso}
               </span>
@@ -83,6 +154,8 @@
       </div>
     `;
     appBar.dataset.pintado = '1';
+    escucharToques(barra);
+    precargarPestanas();
   }
 
   window.TDLayout = { pintar };

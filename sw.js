@@ -9,6 +9,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then(nombres => Promise.all(nombres.filter(n => n !== CACHE).map(n => caches.delete(n))))
+      // Navigation preload: el navegador pide la página mientras este worker arranca, en vez de esperar
+      // a que esté despierto para recién ahí pedirla. Acorta el cambio entre pantallas.
+      .then(() => self.registration.navigationPreload?.enable())
       .then(() => self.clients.claim())
   );
 });
@@ -19,8 +22,11 @@ self.addEventListener('fetch', (event) => {
   // Supabase, mapas, CDN y todo lo que no sea de este sitio pasa directo, sin tocarlo
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
+  // Para las páginas se usa la respuesta que el navegador ya pidió (navigation preload), si la hay
+  const pedirRed = async () => (request.mode === 'navigate' && await event.preloadResponse) || fetch(request);
+
   event.respondWith(
-    fetch(request)
+    pedirRed()
       .then(respuesta => {
         if (respuesta.ok) {
           const copia = respuesta.clone();
