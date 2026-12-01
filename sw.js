@@ -44,10 +44,13 @@ self.addEventListener('fetch', (event) => {
 });
 
 // ---- Notificaciones push ---------------------------------------------------
-// Las manda la Edge Function enviar-push (ver supabase/functions). Con { titulo, texto, url, tag, ocultarSiAbierta }.
-// Si la pantalla del aviso ya está visible, no se muestra nada: la app ya lo está mostrando.
+// Las manda la Edge Function enviar-push (ver supabase/functions). Con { titulo, texto, url, tag, ocultarSiAbierta, mostrarSiempre }.
+// Si la pantalla del aviso ya está visible, no se muestra nada: la app ya lo está mostrando (salvo mostrarSiempre).
 // La app de cadetes tiene una copia de esta parte (sw.js en su raíz): cambiarlas juntas.
 const ICONO_AVISO = 'images/icons/icon-192.png';
+// Ícono chico de la barra de estado y del encabezado del aviso en Android: silueta blanca sobre transparente.
+// Sin él, Chrome pone su propio ícono.
+const BADGE_AVISO = 'images/icons/badge-96.png';
 
 function mismaPantalla(urlVentana, destino) {
   return new URL(urlVentana).pathname === destino.pathname;
@@ -72,7 +75,7 @@ self.addEventListener('push', (event) => {
     const destino = new URL(aviso.url || '/', self.location.origin);
     const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const visibles = ventanas.filter(v => v.visibilityState === 'visible');
-    const yaEnPantalla = aviso.ocultarSiAbierta
+    const yaEnPantalla = aviso.mostrarSiempre ? false : aviso.ocultarSiAbierta
       ? visibles.length > 0
       : visibles.some(v => mismaPantalla(v.url, destino));
     if (yaEnPantalla) return;
@@ -82,6 +85,7 @@ self.addEventListener('push', (event) => {
       tag: aviso.tag || undefined,
       renotify: Boolean(aviso.tag), // con la misma etiqueta reemplaza al anterior, pero vuelve a sonar
       icon: new URL(ICONO_AVISO, self.registration.scope).href,
+      badge: new URL(BADGE_AVISO, self.registration.scope).href,
       data: { url: destino.href }
     });
   })());

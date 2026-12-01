@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#FF5A1F" />
   <link rel="manifest" href="../manifest.webmanifest">
-  <link rel="icon" type="image/svg+xml" href="../images/Logo_svg.svg">
+  <link rel="icon" type="image/svg+xml" href="../images/icons/icon.svg">
   <link rel="apple-touch-icon" href="../images/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,8 +19,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
     rel="stylesheet">
 
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- MapLibre GL: el mismo mapa del seguimiento (modo claro) -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <link rel="stylesheet" href="../styles/mapa_td.css" />
 
   <link rel="stylesheet" href="../styles/estilos_cliente.css" />
   <!-- Tailwind compilado (npm run css). Va último en el <head>, igual que lo dejaba el CDN -->
@@ -60,8 +62,22 @@
       <section class="bg-brand-surface border border-brand-border rounded-3xl overflow-hidden shadow-card" aria-labelledby="tituloRuta">
         <h2 id="tituloRuta" class="sr-only">Retiro y entrega</h2>
 
-        <div class="relative isolate h-[42dvh] min-h-[260px] max-h-[420px]">
-          <div id="routePickerMap" class="absolute inset-0"></div>
+        <div class="relative isolate h-[46dvh] min-h-[280px] max-h-[460px] bg-[#F2F4F7]">
+          <div id="routePickerMap" class="td-mapa absolute inset-0"></div>
+
+          <!-- Controles del mapa (mismo diseño que en cadetes) -->
+          <div class="td-mapa-controles !top-[76px] !bottom-auto">
+            <button id="btnTiltPedir" type="button" class="td-tilt plano" title="Vista del mapa: 2D o 3D" aria-pressed="false">
+              <i class="td-tilt__marca" aria-hidden="true"></i>
+              <span class="td-tilt__op" data-op="3d">3D</span>
+              <span class="td-tilt__op" data-op="2d">2D</span>
+            </button>
+            <button id="btnVerRecorrido" type="button" class="hidden td-map-btn" title="Ver el recorrido" aria-label="Ver el recorrido">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path>
+              </svg>
+            </button>
+          </div>
 
           <!-- Buscador de direcciones -->
           <div id="zonaBusqueda" class="absolute top-3 inset-x-3 z-[500]">
@@ -84,7 +100,7 @@
           </div>
 
           <p id="pistaMapa"
-            class="absolute bottom-3 left-3 right-3 z-[500] w-fit max-w-full px-3 py-2 rounded-xl bg-black/80 backdrop-blur text-xs font-semibold text-white pointer-events-none">
+            class="absolute bottom-3 left-3 right-12 z-[500] w-fit max-w-full px-3 py-2 rounded-xl bg-white/95 border border-brand-border backdrop-blur text-xs font-semibold text-brand-dark shadow-lg pointer-events-none">
           </p>
         </div>
 
@@ -98,9 +114,9 @@
           <div class="flex items-center gap-1" data-fila="origen">
             <button type="button" role="radio" data-seleccionar="origen"
               class="flex-1 min-w-0 flex items-center gap-3 p-3 rounded-2xl text-left transition-colors hover:bg-brand-surfaceLight/60">
-              <span class="w-9 h-9 rounded-full bg-emerald-500 text-black font-black text-sm flex items-center justify-center shrink-0" aria-hidden="true">A</span>
+              <span class="w-9 h-9 rounded-full bg-[#FFC800] border-2 border-white shadow text-base flex items-center justify-center shrink-0" aria-hidden="true">🏪</span>
               <span class="min-w-0 flex-1">
-                <span class="block text-xs font-bold text-emerald-400">Retiro</span>
+                <span class="block text-xs font-bold text-amber-600">Retiro</span>
                 <span data-titulo class="block text-sm font-semibold truncate"></span>
                 <span data-zona class="block text-xs text-brand-textMuted truncate"></span>
               </span>
@@ -119,9 +135,9 @@
           <div class="flex items-center gap-1" data-fila="destino">
             <button type="button" role="radio" data-seleccionar="destino"
               class="flex-1 min-w-0 flex items-center gap-3 p-3 rounded-2xl text-left transition-colors hover:bg-brand-surfaceLight/60">
-              <span class="w-9 h-9 rounded-full bg-amber-400 text-black font-black text-sm flex items-center justify-center shrink-0" aria-hidden="true">B</span>
+              <span class="w-9 h-9 rounded-full bg-[#00E58F] border-2 border-white shadow text-base flex items-center justify-center shrink-0" aria-hidden="true">🏠</span>
               <span class="min-w-0 flex-1">
-                <span class="block text-xs font-bold text-amber-400">Entrega</span>
+                <span class="block text-xs font-bold text-emerald-600">Entrega</span>
                 <span data-titulo class="block text-sm font-semibold truncate"></span>
                 <span data-zona class="block text-xs text-brand-textMuted truncate"></span>
               </span>
@@ -211,6 +227,7 @@
       CENTRO_MAPA, buscarDirecciones, buscarEnMapa, sugerirDirecciones, precargarIndice,
       direccionDeCoords, direccionEnCache, recordarDireccion, claveCoords, distanciaMetros, rutaPorCalles
     } from '../scripts/direcciones.js';
+    import { cargarEstiloMapa, crearPin, ponerRuta, COLOR_RUTA_RETIRO } from '../scripts/mapa_td.js';
 
     // Valores por defecto si Datos_cotiz no responde o no tiene filas
     const COTIZ_POR_DEFECTO = { bajada_band: 1200, tarifa_km: 1000, porc_tarif_dinamica: 30 };
@@ -222,11 +239,11 @@
     const PUNTOS = {
       origen: {
         letra: 'A', nombre: 'retiro', conArticulo: 'el retiro', pregunta: '¿Dónde retiramos?',
-        clasesPin: 'bg-emerald-500 shadow-emerald-500/40', clasesActiva: ['bg-brand-surfaceLight', 'ring-1', 'ring-emerald-500/60']
+        clasesActiva: ['bg-brand-surfaceLight', 'ring-1', 'ring-amber-400/70']
       },
       destino: {
         letra: 'B', nombre: 'entrega', conArticulo: 'la entrega', pregunta: '¿Dónde entregamos?',
-        clasesPin: 'bg-amber-400 shadow-amber-400/40', clasesActiva: ['bg-brand-surfaceLight', 'ring-1', 'ring-amber-400/60']
+        clasesActiva: ['bg-brand-surfaceLight', 'ring-1', 'ring-emerald-500/60']
       }
     };
 
@@ -235,7 +252,6 @@
     let creandoPedido = false;
 
     let pickerMap = null;
-    let routeLine = null;
     let modoSeleccion = 'origen'; // punto que se mueve al tocar el mapa
     const coords = { origen: null, destino: null };
     const marcadores = { origen: null, destino: null };
@@ -297,7 +313,7 @@
         btn.addEventListener('click', () => {
           const punto = btn.dataset.seleccionar;
           setModoSeleccion(punto);
-          if (coords[punto]) pickerMap?.panTo([coords[punto].lat, coords[punto].lng]);
+          if (coords[punto]) pickerMap?.easeTo({ center: [coords[punto].lng, coords[punto].lat], duration: 600 });
         });
       });
       document.querySelectorAll('[data-gps]').forEach(btn => {
@@ -352,27 +368,110 @@
     // -------------------------------------------------------------------------
     // MAPA Y PUNTOS
     // -------------------------------------------------------------------------
-    function inicializarMapaPicker() {
-      if (typeof L === 'undefined') {
-        console.error('Leaflet no está disponible.');
+    // Mismo mapa que el seguimiento (scripts/mapa_td.js), en modo claro como todos los de clientes: pines del local
+    // y del cliente (se arrastran) y ruta por calles. Para marcar arranca plano (2D); el 3D se recuerda.
+    const PREFS_MAPA_PEDIR = 'td_mapa_prefs_pedir';
+    const PITCH_3D = 50;
+    const COLOR_RUTA = COLOR_RUTA_RETIRO;
+    let mapaListo = false;
+    let inclinado = (() => {
+      try { return JSON.parse(localStorage.getItem(PREFS_MAPA_PEDIR))?.inclinado === true; } catch { return false; }
+    })();
+
+    async function inicializarMapaPicker() {
+      const contenedor = $('routePickerMap');
+      if (typeof maplibregl === 'undefined') {
+        console.error('MapLibre no está disponible.');
         return;
       }
-
-      pickerMap = L.map('routePickerMap', {
-        center: [CENTRO_MAPA.lat, CENTRO_MAPA.lng],
-        zoom: 14,
-        zoomControl: false
-      });
-
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OSM'
-      }).addTo(pickerMap);
+      try {
+        pickerMap = new maplibregl.Map({
+          container: contenedor,
+          style: await cargarEstiloMapa(),
+          center: [CENTRO_MAPA.lng, CENTRO_MAPA.lat],
+          zoom: 14,
+          pitch: inclinado ? PITCH_3D : 0,
+          maxPitch: 65,
+          attributionControl: false,
+          fadeDuration: 150
+        });
+      } catch (err) {
+        console.error('[Mapa] No se pudo crear (¿sin WebGL?):', err);
+        pickerMap = null;
+        return;
+      }
+      pickerMap.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+      pickerMap.once('idle', () => contenedor.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show'));
 
       pickerMap.on('click', (e) => {
         ocultarResultados();
-        establecerPunto(modoSeleccion, e.latlng, { via: 'mapa' });
+        establecerPunto(modoSeleccion, e.lngLat, { via: 'mapa' });
       });
+      // Si inclina el mapa con dos dedos, el selector 2D/3D acompaña lo que se ve
+      pickerMap.on('pitchend', (e) => {
+        if (!e.originalEvent) return;
+        const ahora = pickerMap.getPitch() > 15;
+        if (ahora !== inclinado) guardarInclinacion(ahora);
+      });
+      pickerMap.on('load', () => {
+        mapaListo = true;
+        actualizarRuta();
+      });
+
+      $('btnTiltPedir').addEventListener('click', () => {
+        navigator.vibrate?.(20);
+        guardarInclinacion(!inclinado);
+        pickerMap.easeTo({ pitch: inclinado ? PITCH_3D : 0, duration: 600 });
+      });
+      $('btnVerRecorrido').addEventListener('click', () => {
+        navigator.vibrate?.(20);
+        encuadrarMapa(modoSeleccion);
+      });
+      actualizarBotonesMapa();
+
+      // Puntos que se eligieron mientras cargaba el mapa (ej: una favorita)
+      ['origen', 'destino'].forEach(punto => { if (coords[punto]) ponerMarcador(punto); });
+      if (coords.origen || coords.destino) encuadrarMapa(coords.destino ? 'destino' : 'origen');
+    }
+
+    function guardarInclinacion(valor) {
+      inclinado = valor;
+      try { localStorage.setItem(PREFS_MAPA_PEDIR, JSON.stringify({ inclinado })); } catch { /* sin almacenamiento */ }
+      actualizarBotonesMapa();
+    }
+
+    function actualizarBotonesMapa() {
+      const tilt = $('btnTiltPedir');
+      tilt.classList.toggle('plano', !inclinado);
+      tilt.setAttribute('aria-pressed', String(inclinado));
+      tilt.setAttribute('aria-label', inclinado ? 'Vista del mapa en 3D. Tocá para 2D' : 'Vista del mapa en 2D. Tocá para 3D');
+      $('btnVerRecorrido').classList.toggle('hidden', !(coords.origen || coords.destino));
+    }
+
+    // Pin del punto (se crea una vez y después solo se mueve). Retiro = local, entrega = cliente, como en cadetes
+    function ponerMarcador(punto) {
+      if (!pickerMap || !coords[punto]) return;
+      const lngLat = [coords[punto].lng, coords[punto].lat];
+      if (marcadores[punto]) {
+        marcadores[punto].marker.setLngLat(lngLat);
+        return;
+      }
+      const { raiz, pin } = punto === 'origen' ? crearPin('local', '🏪', 'Retiro') : crearPin('cliente', '🏠', 'Entrega');
+      raiz.style.cursor = 'grab';
+      const marker = new maplibregl.Marker({ element: raiz, anchor: 'bottom', draggable: true })
+        .setLngLat(lngLat)
+        .addTo(pickerMap)
+        .on('dragend', (e) => establecerPunto(punto, e.target.getLngLat(), { via: 'arrastre' }));
+      marcadores[punto] = { marker, pin };
+      marcarPinActivo();
+    }
+
+    // Con los dos puntos puestos, el que NO se mueve al tocar el mapa queda apagado
+    function marcarPinActivo() {
+      const ambos = Boolean(coords.origen && coords.destino);
+      for (const punto of ['origen', 'destino']) {
+        marcadores[punto]?.pin.classList.toggle('apagado', ambos && modoSeleccion !== punto);
+      }
     }
 
     /**
@@ -383,16 +482,7 @@
     function establecerPunto(punto, latlng, { via, direccion = null }) {
       const nuevo = { lat: Number(latlng.lat), lng: Number(latlng.lng) };
       coords[punto] = nuevo;
-
-      if (pickerMap) {
-        if (marcadores[punto]) {
-          marcadores[punto].setLatLng([nuevo.lat, nuevo.lng]);
-        } else {
-          marcadores[punto] = L.marker([nuevo.lat, nuevo.lng], { draggable: true, icon: crearIconoPunto(PUNTOS[punto]) })
-            .addTo(pickerMap)
-            .on('dragend', (e) => establecerPunto(punto, e.target.getLatLng(), { via: 'arrastre' }));
-        }
-      }
+      ponerMarcador(punto);
 
       if (direccion) recordarDireccion(nuevo, direccion);
       resolverDireccion(punto);
@@ -405,61 +495,61 @@
       } else {
         renderPuntos();
       }
+      actualizarBotonesMapa();
 
       if (via === 'busqueda' || via === 'gps') encuadrarMapa(punto);
     }
 
-    function crearIconoPunto({ letra, clasesPin }) {
-      return L.divIcon({
-        className: '',
-        html: `<div class="w-9 h-9 rounded-full ${clasesPin} border-2 border-white flex items-center justify-center text-black font-black text-sm shadow-lg">${letra}</div>`,
-        iconSize: [36, 36],
-        iconAnchor: [18, 18]
-      });
-    }
-
-    const ESTILO_RUTA_CALLES = { color: '#FF5A1F', weight: 5, dashArray: null, opacity: 0.9 };
-    const ESTILO_RUTA_RECTA = { color: '#FF5A1F', weight: 4, dashArray: '8, 8', opacity: 0.9 };
     let pedidoRuta = 0; // descarta respuestas de rutas viejas si el usuario movió un punto mientras se calculaba
 
-    function pintarRuta(latlngs, estilo) {
-      if (routeLine) {
-        routeLine.setLatLngs(latlngs).setStyle(estilo);
-      } else {
-        routeLine = L.polyline(latlngs, estilo).addTo(pickerMap);
-      }
-    }
-
     async function actualizarRuta() {
-      if (!pickerMap || !coords.origen || !coords.destino) return;
+      if (!pickerMap || !mapaListo) return;
+      if (!coords.origen || !coords.destino) {
+        ponerRuta(pickerMap, [], COLOR_RUTA);
+        return;
+      }
       const origen = coords.origen;
       const destino = coords.destino;
-      const recta = [[origen.lat, origen.lng], [destino.lat, destino.lng]];
       const turno = ++pedidoRuta;
 
       // Línea recta mientras se calcula el trazado por calles
-      pintarRuta(recta, ESTILO_RUTA_RECTA);
-      const porCalles = await rutaPorCalles(origen, destino);
-      if (turno !== pedidoRuta || !porCalles) return;
-      pintarRuta(porCalles, ESTILO_RUTA_CALLES);
+      ponerRuta(pickerMap, [[origen.lng, origen.lat], [destino.lng, destino.lat]], COLOR_RUTA);
+      const porCalles = await rutaPorCalles(origen, destino); // [[lat, lng], ...]
+      if (turno !== pedidoRuta || !porCalles || !pickerMap.getStyle()) return;
+      ponerRuta(pickerMap, porCalles.map(([lat, lng]) => [lng, lat]), COLOR_RUTA);
     }
 
     function encuadrarMapa(punto) {
       if (!pickerMap) return;
+      const pitch = inclinado ? PITCH_3D : 0;
       if (coords.origen && coords.destino) {
-        pickerMap.fitBounds(
-          L.latLngBounds([[coords.origen.lat, coords.origen.lng], [coords.destino.lat, coords.destino.lng]]),
-          { paddingTopLeft: [40, 80], paddingBottomRight: [40, 50], maxZoom: 16 }
-        );
-      } else {
-        pickerMap.setView([coords[punto].lat, coords[punto].lng], 16);
+        const caja = new maplibregl.LngLatBounds([coords.origen.lng, coords.origen.lat], [coords.origen.lng, coords.origen.lat])
+          .extend([coords.destino.lng, coords.destino.lat]);
+        const camara = pickerMap.cameraForBounds(caja, { padding: { top: 90, bottom: 60, left: 50, right: 70 }, bearing: 0 });
+        pickerMap.easeTo({
+          center: camara?.center ?? caja.getCenter(),
+          zoom: Math.min(16, (camara?.zoom ?? 15) - (inclinado ? 0.5 : 0)),
+          pitch, bearing: 0, duration: 800
+        });
+      } else if (coords[punto]) {
+        pickerMap.easeTo({ center: [coords[punto].lng, coords[punto].lat], zoom: 16, pitch, duration: 800 });
       }
+    }
+
+    // Zona visible agrandada (dos veces su tamaño a cada lado) para priorizar resultados cercanos en la búsqueda
+    function limitesBusqueda() {
+      if (!pickerMap) return null;
+      const b = pickerMap.getBounds();
+      const dLng = (b.getEast() - b.getWest()) * 2;
+      const dLat = (b.getNorth() - b.getSouth()) * 2;
+      return new maplibregl.LngLatBounds([b.getWest() - dLng, b.getSouth() - dLat], [b.getEast() + dLng, b.getNorth() + dLat]);
     }
 
     function setModoSeleccion(punto) {
       modoSeleccion = punto;
       $('inpBuscarDireccion').placeholder = `Dirección de ${PUNTOS[punto].nombre}`;
       renderPuntos();
+      marcarPinActivo();
     }
 
     function renderPuntos() {
@@ -596,7 +686,7 @@
 
       try {
         // Prioriza resultados cerca de lo que se ve en el mapa
-        const limites = pickerMap?.getBounds().pad(2);
+        const limites = limitesBusqueda();
         const resultados = enTodoElMapa ? await buscarEnMapa(texto, limites) : await buscarDirecciones(texto, limites);
         if (numero !== numeroBusqueda) return;
         resultadosBusqueda = resultados;
@@ -896,7 +986,7 @@
         const falta = !coords.origen ? 'origen' : 'destino';
         setModoSeleccion(falta);
         $('routePickerMap').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        mostrarToast(`Ubicá ${PUNTOS[falta].conArticulo} en el mapa`, { tipo: 'aviso', icono: falta === 'origen' ? '🟢' : '🟡' });
+        mostrarToast(`Ubicá ${PUNTOS[falta].conArticulo} en el mapa`, { tipo: 'aviso', icono: falta === 'origen' ? '🏪' : '🏠' });
         return;
       }
 

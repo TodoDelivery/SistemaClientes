@@ -31,6 +31,8 @@ type Aviso = {
   // Con la app visible el celular no muestra el aviso si esa pantalla ya está abierta; con true, ninguna
   // pantalla de la app abierta lo muestra (ej: la cancelación que hizo el propio cliente desde otra pantalla)
   ocultarSiAbierta?: boolean;
+  // Se muestra aunque la pantalla del aviso esté abierta (ej: la entrega, que el cliente quiere ver siempre)
+  mostrarSiempre?: boolean;
 };
 
 let config: Record<string, string> | null = null;
@@ -155,7 +157,12 @@ async function avisosDelCambio(viejo: Fila, nuevo: Fila): Promise<Aviso[]> {
     } else if (nuevo.estado_pedido === 'en_camino_entrega') {
       avisos.push({ ...base, titulo: 'Tu pedido va en camino', texto: `${await nombreCadete(idCadete)} ya retiró el paquete y va a tu dirección.` });
     } else if (nuevo.estado_pedido === 'entregado') {
-      avisos.push({ ...base, titulo: '¡Pedido entregado!', texto: 'Gracias por usar Todo Delivery.' });
+      avisos.push({
+        ...base,
+        titulo: `¡Pedido #${id} entregado!`,
+        texto: `${await nombreCadete(idCadete)} entregó tu pedido. Gracias por usar Todo Delivery.`,
+        mostrarSiempre: true
+      });
     } else if (nuevo.estado_pedido === 'cancelado' && ESTADOS_BUSQUEDA.includes(viejo.estado_pedido)) {
       // Si lo canceló el propio cliente, tiene la app en pantalla y el celular no muestra el aviso
       avisos.push({ ...base, titulo: 'No encontramos cadete', texto: 'Esta vez no hubo cadetes disponibles. Podés volver a pedirlo.', ocultarSiAbierta: true });
@@ -205,7 +212,8 @@ async function enviar(aviso: Aviso) {
   if (error) throw error;
 
   const contenido = JSON.stringify({
-    titulo: aviso.titulo, texto: aviso.texto, url: aviso.url, tag: aviso.tag, ocultarSiAbierta: Boolean(aviso.ocultarSiAbierta)
+    titulo: aviso.titulo, texto: aviso.texto, url: aviso.url, tag: aviso.tag, ocultarSiAbierta: Boolean(aviso.ocultarSiAbierta),
+    mostrarSiempre: Boolean(aviso.mostrarSiempre)
   });
   let enviados = 0;
   await Promise.all((celulares || []).map(async (c) => {

@@ -1,18 +1,23 @@
 // =========================================================================
-// MAPA DE TODO DELIVERY (MapLibre): COPIA DEL DE LA APP DE CADETES
+// MAPA DE TODO DELIVERY (MapLibre), VERSIÓN CLARA PARA LA APP DE CLIENTES
 // =========================================================================
-// Copia de SistemaCadetes/Scripts/mapa_td.js para que el cliente vea el mismo mapa que el cadete:
-// cambiarlos juntos. En clientes lo usan scripts/mapa_seguimiento.js (seguimiento en vivo) y el detalle
-// de los pedidos terminados. Necesita maplibre-gl cargado en la página y styles/mapa_td.css.
-//   * cargarEstiloMapa(): estilo oscuro vectorial (OpenFreeMap, sin clave) con la paleta de la app;
-//     si no carga, los mosaicos de OpenStreetMap oscurecidos.
+// Basado en SistemaCadetes/Scripts/mapa_td.js (pines, puck, ruta por calles): los cambios de lógica van en los
+// dos. La diferencia a propósito: en clientes TODOS los mapas son en modo claro (decisión del 01/12/2026),
+// así que el estilo, la ruta y los colores de abajo son los claros. Lo usan scripts/mapa_seguimiento.js
+// (seguimiento y detalle de pedidos) y templates/crear_pedido.html. Necesita maplibre-gl y styles/mapa_td.css.
+//   * cargarEstiloMapa(): estilo claro vectorial (OpenFreeMap Positron, sin clave) con nombres en español;
+//     si no carga, los mosaicos comunes de OpenStreetMap.
 //   * crearPin(): pin del local o del cliente (el texto va como texto, nunca como HTML).
-//   * Ruta: rutaOSRM() pide el recorrido por calles; ponerRuta() la dibuja con brillo debajo de los nombres.
-//   * Oferta: crearMapaOferta() + mostrarOfertaEnMapa() arman el mapa chico, inclinado y quieto de las ofertas.
+//   * Ruta: rutaOSRM() pide el recorrido por calles; ponerRuta() la dibuja con borde blanco debajo de los nombres.
+//   * crearMapaOferta() + mostrarOfertaEnMapa(): mapa chico de retiro → entrega (heredado de cadetes).
 
-const ESTILO_VECTORIAL = 'https://tiles.openfreemap.org/styles/dark';
+const ESTILO_VECTORIAL = 'https://tiles.openfreemap.org/styles/positron';
 
-// Respaldo si el estilo vectorial no carga: los mosaicos de OpenStreetMap de antes, oscurecidos
+// Colores de ruta pensados para fondo claro (los de cadetes, #00E58F y #FFC800, casi no se ven sobre blanco)
+export const COLOR_RUTA_RETIRO = '#00A86B';
+export const COLOR_RUTA_ENTREGA = '#E69500';
+
+// Respaldo si el estilo vectorial no carga: los mosaicos comunes de OpenStreetMap
 const ESTILO_RASTER = {
   version: 8,
   sources: {
@@ -23,42 +28,32 @@ const ESTILO_RASTER = {
     }
   },
   layers: [
-    { id: 'fondo', type: 'background', paint: { 'background-color': '#0B0E14' } },
-    {
-      id: 'osm', type: 'raster', source: 'osm',
-      paint: { 'raster-brightness-min': 0.85, 'raster-brightness-max': 0.08, 'raster-hue-rotate': 200, 'raster-saturation': -0.75, 'raster-contrast': 0.1 }
-    }
+    { id: 'fondo', type: 'background', paint: { 'background-color': '#F2F4F7' } },
+    { id: 'osm', type: 'raster', source: 'osm' }
   ]
 };
 
-// Lleva el estilo oscuro a la paleta de la app: calles más visibles y nombres en español
+// Ajusta Positron a la app: calles un poco más marcadas para ubicarse y nombres en español
 function adaptarEstilo(estilo) {
   const colores = {
-    background: { 'background-color': '#0B0E14' },
-    water: { 'fill-color': '#0E1A26' },
-    waterway: { 'line-color': '#0E1A26' },
-    landuse_residential: { 'fill-color': '#0E121A' },
-    landcover_wood: { 'fill-color': '#0D1714' },
-    landuse_park: { 'fill-color': '#0D1714' },
-    building: { 'fill-color': '#151A24', 'fill-outline-color': '#1E2533' },
-    highway_path: { 'line-color': '#1A202C' },
-    highway_minor: { 'line-color': '#252C3A' },
-    highway_major_casing: { 'line-color': '#3A4458' },
-    highway_major_inner: { 'line-color': '#2C3444' },
-    highway_major_subtle: { 'line-color': '#2C3444' },
-    highway_motorway_casing: { 'line-color': '#46536B' },
-    highway_motorway_inner: { 'line-color': '#36405A' },
-    highway_motorway_subtle: { 'line-color': '#2C3444' },
-    highway_name_other: { 'text-color': '#8E9AA8', 'text-halo-color': '#0B0E14', 'text-halo-width': 1.4 },
-    highway_name_motorway: { 'text-color': '#A7B1BE', 'text-halo-color': '#0B0E14', 'text-halo-width': 1.4 }
+    background: { 'background-color': '#F2F4F7' },
+    water: { 'fill-color': '#CFE3F5' },
+    landcover_wood: { 'fill-color': '#E3EFE3' },
+    park: { 'fill-color': '#E3EFE3' },
+    building: { 'fill-color': '#E4E7EC', 'fill-outline-color': '#D5DAE1' },
+    highway_minor: { 'line-color': '#FFFFFF' },
+    highway_major_casing: { 'line-color': '#D5DAE1' },
+    highway_major_inner: { 'line-color': '#FFFFFF' }
   };
   const nombre = ['coalesce', ['get', 'name:es'], ['get', 'name'], ['get', 'name_en']];
   for (const capa of estilo.layers || []) {
     if (colores[capa.id]) capa.paint = { ...capa.paint, ...colores[capa.id] };
     if (capa.type !== 'symbol' || !capa.layout?.['text-field']) continue;
-    if (/^(place_|highway_name|water_name)/.test(capa.id)) capa.layout['text-field'] = nombre;
-    if (capa.id === 'highway_name_other') capa.layout['text-size'] = ['interpolate', ['linear'], ['zoom'], 14, 10, 18, 13];
-    if (capa.id.startsWith('place_')) capa.paint = { ...capa.paint, 'text-color': '#9CA3AF', 'text-halo-color': '#0B0E14' };
+    if (/^(label_|highway-name|water_name|waterway_line)/.test(capa.id)) capa.layout['text-field'] = nombre;
+    if (capa.id.startsWith('highway-name')) {
+      capa.paint = { ...capa.paint, 'text-color': '#4B5563', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.4 };
+      if (capa.id === 'highway-name-minor') capa.layout['text-size'] = ['interpolate', ['linear'], ['zoom'], 14, 10, 18, 13];
+    }
   }
   return estilo;
 }
@@ -124,7 +119,7 @@ function capaAntesDeEtiquetas(map) {
 }
 
 // Dibuja (o reemplaza) la ruta [[lng, lat], ...] con borde oscuro y brillo del color indicado
-export function ponerRuta(map, coordenadas, color = '#00E58F', id = 'ruta') {
+export function ponerRuta(map, coordenadas, color = COLOR_RUTA_RETIRO, id = 'ruta') {
   const datos = {
     type: 'Feature', properties: {},
     geometry: { type: 'LineString', coordinates: coordenadas || [] }
@@ -136,8 +131,8 @@ export function ponerRuta(map, coordenadas, color = '#00E58F', id = 'ruta') {
     const ancho = (a, b) => ['interpolate', ['linear'], ['zoom'], 12, a, 18, b];
     const layout = { 'line-join': 'round', 'line-cap': 'round' };
     map.addSource(id, { type: 'geojson', data: datos });
-    map.addLayer({ id: `${id}-brillo`, type: 'line', source: id, layout, paint: { 'line-color': color, 'line-width': ancho(12, 26), 'line-blur': 10, 'line-opacity': 0.3 } }, antes);
-    map.addLayer({ id: `${id}-borde`, type: 'line', source: id, layout, paint: { 'line-color': '#000000', 'line-width': ancho(7, 15), 'line-opacity': 0.7 } }, antes);
+    map.addLayer({ id: `${id}-brillo`, type: 'line', source: id, layout, paint: { 'line-color': color, 'line-width': ancho(12, 26), 'line-blur': 10, 'line-opacity': 0.18 } }, antes);
+    map.addLayer({ id: `${id}-borde`, type: 'line', source: id, layout, paint: { 'line-color': '#FFFFFF', 'line-width': ancho(7, 15), 'line-opacity': 0.95 } }, antes);
     map.addLayer({ id: `${id}-linea`, type: 'line', source: id, layout, paint: { 'line-color': color, 'line-width': ancho(4, 9) } }, antes);
   }
   [`${id}-linea`, `${id}-brillo`].forEach(capa => map.getLayer(capa) && map.setPaintProperty(capa, 'line-color', color));
@@ -187,7 +182,7 @@ export function encuadrarRecorrido(map, { pitch = 50, bajada = false, duracion =
 
 // Pone los pines, encuadra con la "bajada" de cámara y después dibuja la ruta por calles.
 // Devuelve una promesa con la ruta por calles (o null si no hubo servicio / no hay retiro)
-export function mostrarOfertaEnMapa(map, pedido, { color = '#00E58F', nombreLocal = 'Local', nombreCliente = 'Cliente', pitch = 50 } = {}) {
+export function mostrarOfertaEnMapa(map, pedido, { color = COLOR_RUTA_RETIRO, nombreLocal = 'Local', nombreCliente = 'Cliente', pitch = 50 } = {}) {
   if (!map || !pedido) return Promise.resolve(null);
   const dest = { lat: Number(pedido.latitud_dest) || -31.5390, lng: Number(pedido.longitud_dest) || -68.5320 };
   const orgLat = Number(pedido.latitud_org), orgLng = Number(pedido.longitud_org);

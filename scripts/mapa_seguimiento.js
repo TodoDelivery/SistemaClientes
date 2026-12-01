@@ -1,20 +1,20 @@
 // =========================================================================
-// MAPA DE SEGUIMIENTO DEL CLIENTE (MapLibre, igual al de la app de cadetes)
+// MAPA DE SEGUIMIENTO DEL CLIENTE (MapLibre, como el de la app de cadetes pero en modo claro)
 // =========================================================================
-// Mismo estilo oscuro, pines y ruta por calles que ve el cadete (scripts/mapa_td.js), con:
+// Mismos pines y ruta por calles que ve el cadete, en modo claro (scripts/mapa_td.js), con:
 //   * selector 3D / 2D (se recuerda entre visitas; si inclina con dos dedos, el selector acompaña)
 //   * botón para seguir al cadete en vivo o volver a ver todo el recorrido
 //   * botón "mi ubicación" (pide el GPS del celular solo si el cliente lo toca)
 //   * el cadete como "puck" con flecha de rumbo que se desliza suave entre una posición y la siguiente
 // Si no hay MapLibre o WebGL devuelve null y la página oculta el mapa.
-import { cargarEstiloMapa, crearPin, rutaOSRM, ponerRuta } from './mapa_td.js';
+import { cargarEstiloMapa, crearPin, rutaOSRM, ponerRuta, COLOR_RUTA_RETIRO, COLOR_RUTA_ENTREGA } from './mapa_td.js';
 
 const PREFS = 'td_mapa_prefs_cliente';
 const PITCH_VISTA = 50;
 const PITCH_SEGUIR = 55;
 const ZOOM_SEGUIR = 16.5;
-const COLOR_RETIRO = '#00E58F';   // como en cadetes: verde mientras va al local
-const COLOR_ENTREGA = '#FFC800';  // amarillo cuando va hacia el cliente
+const COLOR_RETIRO = COLOR_RUTA_RETIRO;    // como en cadetes: verde mientras va al local (tono para mapa claro)
+const COLOR_ENTREGA = COLOR_RUTA_ENTREGA;  // amarillo cuando va hacia el cliente
 const DURACION_DESLIZ_MS = 1000;
 
 const ICONO_SEGUIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>';
@@ -332,7 +332,7 @@ export async function crearMapaSeguimiento(marco, pedido, { interactivo = true, 
     estado = nuevo;
     pinLocal?.pin.classList.toggle('apagado', estado === 'en_camino_entrega' || estado === 'entregado' || estado === 'rendido');
     pinCliente.pin.classList.toggle('apagado', estado === 'asignado');
-    marco.style.setProperty('--etapa-rgb', estado === 'en_camino_entrega' ? '255, 200, 0' : '0, 229, 143');
+    marco.style.setProperty('--etapa-rgb', estado === 'en_camino_entrega' ? '230, 149, 0' : '0, 168, 107');
     if (map.getSource('ruta')) ponerRuta(map, rutaCoords, colorRuta());
     if (['entregado', 'rendido', 'cancelado'].includes(estado) && puckMarker) quitarCadete();
   }

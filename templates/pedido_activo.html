@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#FF5A1F" />
   <link rel="manifest" href="../manifest.webmanifest">
-  <link rel="icon" type="image/svg+xml" href="../images/Logo_svg.svg">
+  <link rel="icon" type="image/svg+xml" href="../images/icons/icon.svg">
   <link rel="apple-touch-icon" href="../images/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,10 +19,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
     rel="stylesheet">
 
-  <!-- MapLibre GL: el mismo mapa vectorial de la app de cadetes (3D / 2D) -->
+  <!-- MapLibre GL: el mapa de la app de cadetes en modo claro (3D / 2D) -->
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link rel="stylesheet" href="../styles/mapa_td.css" />
+  <!-- Resumen del viaje para poca señal (scripts/resumen_viaje.js) -->
+  <link rel="stylesheet" href="../styles/resumen_viaje.css" />
 
   <link rel="stylesheet" href="../styles/estilos_cliente.css" />
   <!-- Tailwind compilado (npm run css). Va último en el <head>, igual que lo dejaba el CDN -->
@@ -70,7 +72,7 @@
 
       <!-- Mapa: retiro, entrega y cadete (lo arma scripts/mapa_seguimiento.js) -->
       <section id="contenedorMapaSeguimiento" aria-label="Mapa del recorrido"
-        class="relative isolate h-[44dvh] min-h-[260px] max-h-[440px] rounded-3xl overflow-hidden border border-brand-border bg-[#0B0E14] shadow-card">
+        class="relative isolate h-[44dvh] min-h-[260px] max-h-[440px] rounded-3xl overflow-hidden border border-brand-border bg-[#F2F4F7] shadow-card">
       </section>
 
       <!-- Estado del pedido -->
@@ -177,12 +179,12 @@
         <ol class="mt-4 relative pl-7 space-y-3" aria-label="Recorrido">
           <span class="absolute left-[9px] top-3 bottom-3 w-0.5 bg-brand-border" aria-hidden="true"></span>
           <li class="relative">
-            <span class="absolute -left-7 top-0.5 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white shadow flex items-center justify-center text-[10px]" aria-hidden="true">🏪</span>
+            <span class="absolute -left-7 top-0.5 w-5 h-5 rounded-full bg-[#FFC800] border-2 border-white shadow flex items-center justify-center text-[10px]" aria-hidden="true">🏪</span>
             <p class="text-xs font-bold text-brand-textMuted">Retiro</p>
             <p id="labelDireccionOrg" class="text-sm font-semibold text-brand-dark break-words">—</p>
           </li>
           <li class="relative">
-            <span class="absolute -left-7 top-0.5 w-5 h-5 rounded-full bg-amber-400 border-2 border-white shadow flex items-center justify-center text-[10px]" aria-hidden="true">🏠</span>
+            <span class="absolute -left-7 top-0.5 w-5 h-5 rounded-full bg-[#00E58F] border-2 border-white shadow flex items-center justify-center text-[10px]" aria-hidden="true">🏠</span>
             <p class="text-xs font-bold text-brand-textMuted">Entrega</p>
             <p id="labelDireccionDest" class="text-sm font-semibold text-brand-dark break-words">—</p>
           </li>
@@ -226,7 +228,8 @@
   </main>
 
   <script type="module">
-    import { supabase } from '../scripts/conexion_supabase.js';
+    import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '../scripts/conexion_supabase.js';
+    import { crearResumenViaje, vigilarConexion, esperarMapaListo, asegurarMapLibre, ESPERA_MAPA_MS } from '../scripts/resumen_viaje.js';
     import { ESTADOS_BUSQUEDA, ESTADOS_OFERTA, textoBusqueda, cancelarBusquedaPorCliente } from '../scripts/busqueda_pedido.js';
     import { requerirCliente, buscarPedidoEnCurso, registrarLimpiezaAntesDeSalir } from '../scripts/sesion_cliente.js';
     import { direccionDeCoords } from '../scripts/direcciones.js';
@@ -274,6 +277,27 @@
     let noLeidos = 0;
     let chatVistoHasta = '';      // timestamp del último mensaje del cadete que el cliente ya vio
 
+    // Modo "poca señal" (scripts/resumen_viaje.js): resumen en el lugar del mapa y sondeo de red.
+    // El resumen aparece solo si el mapa no cargó en ESPERA_MAPA_MS, si se perdió la red o si la señal es
+    // débil antes de que el mapa termine; el botón del marco deja elegir a mano.
+    let resumen = null;
+    let red = null;
+    let senal = 'desconocida';      // 'buena' | 'lenta' | 'sin_red' (lo dice el sondeo)
+    let mapaListo = false;          // el mapa terminó de dibujarse
+    let mapaFallo = false;          // no hay MapLibre/WebGL, o no terminó a tiempo
+    let creandoMapa = false;
+    let preferenciaVista = 'auto';  // 'auto' | 'resumen' | 'mapa' (lo que eligió con el botón)
+    let sinConexionAlAbrir = false; // se abrió con el último pedido guardado: al volver la red se recarga
+    let datosCadete = null;         // { id, nombre, vehiculo, patente, telefono }
+    let ultimaPosCadete = null;     // { lat, lng, t }
+    let ultimaActualizacion = 0;    // última vez que llegó algo del servidor
+    let eventosRegistrados = false;
+    const direccionesTexto = { org: '', dest: '' };
+    // Copia del pedido en curso en este celular, para mostrarlo si se abre la pantalla sin red
+    const CLAVE_COPIA = 'td_seguimiento_ultimo';
+    const VIGENCIA_COPIA_MS = 12 * 60 * 60 * 1000;
+    let relojCopia = null;
+
     const $ = (id) => document.getElementById(id);
 
     // La búsqueda de cadete corre en el servidor: salir de la página no la pausa
@@ -297,6 +321,7 @@
         const pedido = idSolicitado
           ? await leerPedido(idSolicitado)
           : await buscarPedidoEnCurso(clienteActual.id_cliente);
+        marcarActualizado();
 
         $('cargandoPedido').classList.add('hidden');
 
@@ -315,11 +340,100 @@
         ofrecerAvisos();
       } catch (err) {
         console.error('Error al iniciar el seguimiento:', err);
+        if (esErrorDeRed(err) && await abrirCopiaGuardada()) return;
         mostrarErrorPagina(err.message || 'Error de conexión con el servidor.');
       }
     }
 
+    // Sin red al abrir: se muestra el último pedido en curso guardado en este celular (solo si es de la
+    // cuenta con la sesión abierta) y, apenas el sondeo ve que volvió la conexión, se recarga la página.
+    async function abrirCopiaGuardada() {
+      const copia = leerCopia();
+      if (!copia) return false;
+      let uid = clienteActual?.id_cliente;
+      if (!uid) {
+        try { uid = (await supabase.auth.getSession()).data?.session?.user?.id; } catch { /* sin sesión guardada */ }
+      }
+      const idSolicitado = Number(new URLSearchParams(window.location.search).get('id_pedido')) || null;
+      if (!uid || copia.uid !== uid || (idSolicitado && idSolicitado !== Number(copia.pedido.id_pedido))) return false;
+
+      try {
+        if (!clienteActual) {
+          clienteActual = { id_cliente: uid, nombre_cliente: '', email: '', foto: null, favoritas: [] };
+          montarLayoutCliente(clienteActual, 'seguimiento', 'Seguimiento');
+          registrarLimpiezaAntesDeSalir(liberarRecursos);
+        }
+        registrarEventos();
+        sinConexionAlAbrir = true;
+        ultimaActualizacion = copia.guardado;
+        Object.assign(direccionesTexto, copia.direcciones || {});
+        if (copia.cadete && Number(copia.cadete.id) === Number(copia.pedido.id_cadete)) {
+          idCadeteCargado = Number(copia.cadete.id);
+          pintarDatosCadete(copia.cadete);
+        }
+        $('cargandoPedido').classList.add('hidden');
+        abrirSeguimiento(copia.pedido);
+        if (copia.posCadete && tieneCadeteAsignado()) {
+          ultimaPosCadete = copia.posCadete;
+          moverMarcadorCadete(copia.posCadete.lat, copia.posCadete.lng);
+          ultimaSenalGps = copia.posCadete.t;
+          renderRelojGps();
+          relojGps = setInterval(renderRelojGps, 1000);
+        }
+        refrescarResumen();
+        mostrarToast('Sin conexión: te mostramos lo último que sabemos del pedido', { tipo: 'aviso', icono: '📡' });
+        return true;
+      } catch (e) {
+        console.warn('[Seguimiento] No se pudo abrir la copia guardada:', e);
+        return false;
+      }
+    }
+
+    // Solo una falla de red abre la copia (un error del servidor con red no tiene que esconderse)
+    function esErrorDeRed(err) {
+      return navigator.onLine === false || /fetch|network|load failed|timeout|abort/i.test(String(err?.message || err || ''));
+    }
+
+    function leerCopia() {
+      try {
+        const copia = JSON.parse(localStorage.getItem(CLAVE_COPIA));
+        if (!copia?.pedido?.id_pedido || Date.now() - (copia.guardado || 0) > VIGENCIA_COPIA_MS) return null;
+        if (ESTADOS_FINALES.includes(copia.pedido.estado_pedido)) return null;
+        return copia;
+      } catch {
+        return null;
+      }
+    }
+
+    // Se guarda unos segundos después del último cambio (la ubicación del cadete llega seguido)
+    function guardarCopia() {
+      if (sinConexionAlAbrir || !pedidoActivo || !clienteActual) return;
+      clearTimeout(relojCopia);
+      relojCopia = setTimeout(() => {
+        try {
+          if (ESTADOS_FINALES.includes(pedidoActivo.estado_pedido)) {
+            localStorage.removeItem(CLAVE_COPIA);
+            return;
+          }
+          localStorage.setItem(CLAVE_COPIA, JSON.stringify({
+            uid: clienteActual.id_cliente,
+            pedido: pedidoActivo,
+            cadete: datosCadete,
+            direcciones: direccionesTexto,
+            posCadete: ultimaPosCadete,
+            guardado: ultimaActualizacion || Date.now()
+          }));
+        } catch { /* sin almacenamiento: sin copia */ }
+      }, 3000);
+    }
+
+    function marcarActualizado() {
+      ultimaActualizacion = Date.now();
+    }
+
     function registrarEventos() {
+      if (eventosRegistrados) return;
+      eventosRegistrados = true;
       $('formChat').addEventListener('submit', (e) => {
         e.preventDefault();
         const input = $('clienteChatInput');
@@ -388,13 +502,14 @@
       $('labelTipoFecha').textContent = [textoPaquete(pedido.tipo_paquete), formatearFechaPedido(pedido.fecha_pedido)].filter(Boolean).join(' · ');
       $('labelCostePedido').textContent = formatearPesos(pedido.coste_pedido);
       $('emojiPaquete').textContent = emojiPaquete(pedido.tipo_paquete);
-      mostrarDireccion($('labelDireccionOrg'), pedido.latitud_org, pedido.longitud_org);
-      mostrarDireccion($('labelDireccionDest'), pedido.latitud_dest, pedido.longitud_dest);
+      mostrarDireccion($('labelDireccionOrg'), pedido.latitud_org, pedido.longitud_org, 'org');
+      mostrarDireccion($('labelDireccionDest'), pedido.latitud_dest, pedido.longitud_dest, 'dest');
 
       inicializarMapaSeguimiento(pedido);
       iniciarChat(pedido);
       conectarCanalPrivadoPedido(pedido.id_pedido);
       renderPedido();
+      iniciarSondeoRed();
 
       seguirBusqueda();
     }
@@ -461,6 +576,7 @@
       if (!fila || !pedidoActivo) return;
       if (fila.id_pedido != null && !esPedidoEnPantalla(fila.id_pedido)) return;
 
+      marcarActualizado();
       const etapaNueva = ETAPA_ESTADO[fila.estado_pedido];
       const etapaActual = ETAPA_ESTADO[pedidoActivo.estado_pedido];
       if (etapaNueva !== undefined && etapaActual !== undefined && etapaNueva < etapaActual) return;
@@ -478,6 +594,8 @@
       if (idCadete && ESTADOS_CON_CADETE.includes(estado)) {
         cargarDatosCadeteAsignado(idCadete);
       }
+      refrescarResumen();
+      guardarCopia();
     }
 
     function actualizarUIEstado(estado, idCadete = null) {
@@ -652,18 +770,31 @@
         }
         if (!pedidoActivo || Number(pedidoActivo.id_cadete) !== id) return;
 
-        nombreCadete = cadete.nombre_cad || cadete.alias_cad || `Cadete #${cadete.id_cad}`;
-        $('cadeteAvatarInitials').textContent = iniciales(nombreCadete);
-        $('cadeteNombreText').textContent = nombreCadete;
-        $('cadeteVehiculo').textContent = cadete.vehiculo_cad || 'Vehículo sin cargar';
-        actualizarInsigniaPatente(cadete.patente);
-        configurarBotonLlamar(cadete.telef_cad);
+        pintarDatosCadete({
+          id,
+          nombre: cadete.nombre_cad || cadete.alias_cad || `Cadete #${cadete.id_cad}`,
+          vehiculo: cadete.vehiculo_cad || '',
+          patente: cadete.patente || '',
+          telefono: cadete.telef_cad || ''
+        });
         renderDatosPedido();
         if (!ultimaSenalGps) setGpsStatus('Esperando señal GPS');
+        refrescarResumen();
+        guardarCopia();
       } catch (e) {
         idCadeteCargado = null;
         console.warn('No se pudo cargar datos del cadete:', e);
       }
+    }
+
+    function pintarDatosCadete(datos) {
+      datosCadete = datos;
+      nombreCadete = datos.nombre;
+      $('cadeteAvatarInitials').textContent = iniciales(nombreCadete);
+      $('cadeteNombreText').textContent = nombreCadete;
+      $('cadeteVehiculo').textContent = datos.vehiculo || 'Vehículo sin cargar';
+      actualizarInsigniaPatente(datos.patente);
+      configurarBotonLlamar(datos.telefono);
     }
 
     function configurarBotonLlamar(telefono) {
@@ -725,22 +856,186 @@
     // -------------------------------------------------------------------------
     // MAPA DE SEGUIMIENTO
     // -------------------------------------------------------------------------
-    function inicializarMapaSeguimiento(pedido) {
+    function inicializarMapaSeguimiento() {
+      if (!resumen) {
+        resumen = crearResumenViaje($('contenedorMapaSeguimiento'), {
+          tema: 'claro',
+          alAlternar: (verResumen) => {
+            preferenciaVista = verResumen ? 'resumen' : 'mapa';
+            // Pidió el mapa y no hay (no cargó): se vuelve a intentar
+            if (!verResumen && (!mapa || mapaFallo)) reintentarMapa();
+            actualizarVista();
+          },
+          frase: (distancia, _rumbo, datos) =>
+            `El cadete está a ${distancia} en línea recta ${datos.objetivo === 'retiro' ? 'del local' : 'de la entrega'}`
+        });
+      }
+      crearMapa();
+    }
+
+    // Crea el mapa y le da ESPERA_MAPA_MS para dibujarse; si no llega, queda el resumen
+    async function crearMapa() {
+      if (mapa || creandoMapa || paginaCerrada || !pedidoActivo) return;
       const marco = $('contenedorMapaSeguimiento');
-      crearMapaSeguimiento(marco, pedido).then(creado => {
-        if (!creado) {
-          marco.classList.add('hidden');
-          return;
+      creandoMapa = true;
+      mapaFallo = false;
+      mapaListo = false;
+      actualizarVista();
+
+      await asegurarMapLibre();
+      const creado = paginaCerrada ? null : await crearMapaSeguimiento(marco, pedidoActivo).catch(() => null);
+      creandoMapa = false;
+      if (paginaCerrada) {
+        creado?.destruir();
+        return;
+      }
+      if (!creado) {
+        quitarRestosDelMapa();
+        mapaFallo = true;
+        if (preferenciaVista === 'mapa') preferenciaVista = 'auto';
+        actualizarVista();
+        return;
+      }
+      mapa = creado;
+      mapa.setEstado(pedidoActivo?.estado_pedido);
+      if (posicionPendiente && tieneCadeteAsignado()) mapa.moverCadete(posicionPendiente.lat, posicionPendiente.lng);
+      posicionPendiente = null;
+      actualizarVista();
+
+      const listo = await esperarMapaListo(mapa.map, ESPERA_MAPA_MS);
+      if (mapa !== creado) return;
+      if (!listo) {
+        console.warn(`[Mapa] No terminó de cargar en ${ESPERA_MAPA_MS / 1000} s: se muestra el resumen`);
+        if (preferenciaVista === 'mapa') preferenciaVista = 'auto';
+        // Si termina más tarde, vuelve solo
+        creado.map.once('idle', () => {
+          if (mapa !== creado) return;
+          mapaListo = true;
+          mapaFallo = false;
+          actualizarVista();
+        });
+      }
+      mapaListo = listo;
+      mapaFallo = !listo;
+      actualizarVista();
+    }
+
+    // Un mapa que no terminó de cargar no reintenta los mosaicos que fallaron: se arma de nuevo
+    function reintentarMapa() {
+      if (creandoMapa || paginaCerrada) return;
+      if (mapa && mapaListo) return;
+      if (mapa) {
+        const posicion = ultimaPosCadete;
+        mapa.destruir();
+        mapa = null;
+        if (posicion) posicionPendiente = { lat: posicion.lat, lng: posicion.lng };
+      }
+      quitarRestosDelMapa();
+      crearMapa();
+    }
+
+    function quitarRestosDelMapa() {
+      $('contenedorMapaSeguimiento').querySelectorAll('.td-mapa, .td-mapa-controles').forEach(el => el.remove());
+    }
+
+    // Resumen o mapa: lo que eligió con el botón, o el resumen si el mapa no está o no hay buena señal
+    function actualizarVista() {
+      if (!resumen) return;
+      const senalMala = senal === 'lenta' || senal === 'sin_red';
+      let verResumen;
+      if (!mapa && !creandoMapa) verResumen = true; // sin mapa no hay otra cosa que mostrar
+      else if (preferenciaVista !== 'auto') verResumen = preferenciaVista === 'resumen';
+      else verResumen = mapaFallo || senal === 'sin_red' || (!mapaListo && senalMala);
+      resumen.actualizar(datosResumen());
+      if (verResumen !== resumen.visible()) resumen.mostrar(verResumen);
+    }
+
+    function refrescarResumen() {
+      resumen?.actualizar(datosResumen());
+    }
+
+    function datosResumen() {
+      const p = pedidoActivo || {};
+      const punto = (lat, lng) => (Number(lat) && Number(lng) ? { lat: Number(lat), lng: Number(lng) } : null);
+      const conCadete = tieneCadeteAsignado();
+      const hacia = p.estado_pedido === 'asignado' && punto(p.latitud_org, p.longitud_org) ? 'retiro' : 'entrega';
+      const detalle = [datosCadete?.vehiculo, datosCadete?.patente ? String(datosCadete.patente).toUpperCase() : '']
+        .filter(Boolean).join(' · ');
+      return {
+        senal,
+        motivo: mapaFallo ? 'mapa' : 'manual',
+        actualizado: Math.max(ultimaActualizacion, ultimaPosCadete?.t || 0),
+        retiro: punto(p.latitud_org, p.longitud_org),
+        entrega: punto(p.latitud_dest, p.longitud_dest),
+        cadete: conCadete && ultimaPosCadete ? { lat: ultimaPosCadete.lat, lng: ultimaPosCadete.lng } : null,
+        objetivo: hacia,
+        tituloObjetivo: hacia === 'retiro' ? 'El cadete va a retirar en' : 'Entrega en',
+        direccionObjetivo: direccionesTexto[hacia === 'retiro' ? 'org' : 'dest'],
+        persona: conCadete && datosCadete
+          ? { rol: 'Tu cadete', nombre: datosCadete.nombre, detalle, telefono: datosCadete.telefono }
+          : null
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // SONDEO DE RED: cada 30 s con señal mala y cada 60 s con buena (y al instante si el celular avisa
+    // que cambió la red). Al volver la conexión se relee el pedido, se reintenta el chat, el canal y el mapa.
+    // -------------------------------------------------------------------------
+    function iniciarSondeoRed() {
+      if (red) return;
+      red = vigilarConexion({
+        url: `${SUPABASE_URL}/auth/v1/health`,
+        cabeceras: { apikey: SUPABASE_ANON_KEY },
+        alCambiar: (nueva, anterior) => {
+          senal = nueva;
+          actualizarVista();
+          if (paginaCerrada) return;
+          const volvio = nueva !== 'sin_red' && (anterior === 'sin_red' || sinConexionAlAbrir || (anterior === 'lenta' && nueva === 'buena'));
+          if (volvio) {
+            if (anterior === 'sin_red') mostrarToast('Volvió la conexión', { tipo: 'exito', icono: '📶' });
+            resincronizar(nueva);
+          } else if (nueva === 'sin_red' && anterior !== 'desconocida') {
+            mostrarToast('Sin conexión: seguimos intentando cada 30 segundos', { tipo: 'aviso', icono: '📡' });
+          }
         }
-        if (paginaCerrada) {
-          creado.destruir();
-          return;
-        }
-        mapa = creado;
-        mapa.setEstado(pedidoActivo?.estado_pedido);
-        if (posicionPendiente && tieneCadeteAsignado()) mapa.moverCadete(posicionPendiente.lat, posicionPendiente.lng);
-        posicionPendiente = null;
       });
+    }
+
+    async function resincronizar(calidad) {
+      if (paginaCerrada || !pedidoActivo) return;
+      if (sinConexionAlAbrir) {
+        // Se abrió con la copia guardada: se carga todo de nuevo (como mucho una vez por minuto, por si
+        // el sondeo responde pero el servidor todavía no)
+        let ultimaRecarga = 0;
+        try { ultimaRecarga = Number(sessionStorage.getItem('td_seguimiento_recarga')) || 0; } catch { /* sin almacenamiento */ }
+        if (Date.now() - ultimaRecarga > 60000) {
+          try { sessionStorage.setItem('td_seguimiento_recarga', String(Date.now())); } catch { /* sin almacenamiento */ }
+          window.location.reload();
+        }
+        return;
+      }
+      try {
+        const actualizado = await leerPedido(pedidoActivo.id_pedido);
+        if (actualizado && !paginaCerrada) {
+          aplicarCambioPedido(actualizado);
+          chat?.fusionar(actualizado.Chat_pedido);
+        }
+      } catch (err) {
+        console.warn('[Seguimiento] No se pudo releer el pedido al volver la red:', err);
+      }
+      chat?.sincronizar();
+
+      // supabase-js reintenta el canal solo; si quedó caído del todo, se vuelve a abrir
+      const estadoCanal = channelPedidoPrivado?.state;
+      if (estadoCanal === 'errored' || estadoCanal === 'closed') {
+        await supabase.removeChannel(channelPedidoPrivado);
+        channelPedidoPrivado = null;
+        if (!paginaCerrada && pedidoActivo) conectarCanalPrivadoPedido(pedidoActivo.id_pedido);
+      }
+
+      if (!direccionesTexto.org) mostrarDireccion($('labelDireccionOrg'), pedidoActivo.latitud_org, pedidoActivo.longitud_org, 'org');
+      if (!direccionesTexto.dest) mostrarDireccion($('labelDireccionDest'), pedidoActivo.latitud_dest, pedidoActivo.longitud_dest, 'dest');
+      if (calidad === 'buena' && (!mapa || mapaFallo) && !ESTADOS_FINALES.includes(pedidoActivo.estado_pedido)) reintentarMapa();
     }
 
     function moverMarcadorCadete(lat, lng, rumbo = null) {
@@ -752,15 +1047,27 @@
     }
 
     // Dirección escrita de un punto (el pedido guarda solo coordenadas); nunca muestra coordenadas
-    function mostrarDireccion(el, lat, lng) {
+    // `clave` ('org' | 'dest'): la dirección encontrada queda para el resumen y la copia sin red
+    function mostrarDireccion(el, lat, lng, clave) {
       const la = Number(lat), ln = Number(lng);
       if (!Number.isFinite(la) || !Number.isFinite(ln) || !la || !ln) {
         el.textContent = 'Sin ubicación guardada';
         return;
       }
+      if (direccionesTexto[clave]) {
+        el.textContent = direccionesTexto[clave];
+        return;
+      }
       el.textContent = 'Buscando la dirección…';
       direccionDeCoords({ lat: la, lng: ln })
-        .then(d => { el.textContent = d ? [d.titulo, d.zona].filter(Boolean).join(' · ') : 'Marcado en el mapa'; })
+        .then(d => {
+          const texto = d ? [d.titulo, d.zona].filter(Boolean).join(' · ') : '';
+          el.textContent = texto || 'Marcado en el mapa';
+          if (!texto) return;
+          direccionesTexto[clave] = texto;
+          refrescarResumen();
+          guardarCopia();
+        })
         .catch(() => { el.textContent = 'Marcado en el mapa'; });
     }
 
@@ -806,7 +1113,12 @@
             const lng = Number(payload.coords.lng);
             const speed = Number(payload.coords.speed) || 0;
             const rumbo = payload.coords.heading == null ? null : Number(payload.coords.heading);
-            if (Number.isFinite(lat) && Number.isFinite(lng)) moverMarcadorCadete(lat, lng, rumbo);
+            if (Number.isFinite(lat) && Number.isFinite(lng)) {
+              moverMarcadorCadete(lat, lng, rumbo);
+              ultimaPosCadete = { lat, lng, t: Date.now() };
+              refrescarResumen();
+              guardarCopia();
+            }
             $('telemetriaVelocidad').textContent = speed ? `${Math.round(speed * 3.6)} km/h` : '';
             registrarSenalGps();
           }
@@ -1044,6 +1356,9 @@
     // -------------------------------------------------------------------------
     function liberarRecursos() {
       paginaCerrada = true;
+      red?.detener();
+      red = null;
+      clearTimeout(relojCopia);
       detenerRelojGps();
       clearInterval(relojBusqueda);
       relojBusqueda = null;
