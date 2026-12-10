@@ -88,6 +88,15 @@
 
         <ol id="pasosPedido" class="grid grid-cols-4 gap-1.5" aria-label="Progreso del pedido"></ol>
 
+        <!-- Pago en proceso: queda a la vista al cerrar la hoja del cobro y la vuelve a abrir -->
+        <button id="franjaPago" type="button" class="pago-franja hidden">
+          <span class="pago-chip shrink-0"><i></i>Pago</span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-extrabold text-brand-dark">Pago en proceso · <span id="franjaPagoMonto"></span></span>
+            <span class="block text-xs text-brand-textMuted">Tené listo el efectivo. Tocá para ver el detalle.</span>
+          </span>
+        </button>
+
         <p id="avisoBusqueda"
           class="hidden flex items-center gap-2 px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-semibold">
           <span aria-hidden="true">⏳</span>
@@ -227,6 +236,48 @@
     </div>
   </main>
 
+  <!-- Pago en proceso: el cadete está en su pantalla de cobro (aviso 'cobro_en_proceso' por el canal del pedido) -->
+  <div id="modalPago" class="pago-velo" aria-hidden="true">
+    <div class="pago-card" role="dialog" aria-modal="true" aria-labelledby="pagoTitulo" aria-describedby="pagoMonto">
+      <div class="pago-cabecera">
+        <span class="pago-chip pago-paso" style="--i:0"><i></i><span id="pagoTitulo">Pago en proceso</span></span>
+        <div class="pago-paso" style="--i:0">
+          <p class="pago-etiqueta">A pagar en efectivo</p>
+          <p id="pagoMonto" class="pago-monto">$0</p>
+          <p class="text-xs font-semibold text-brand-textMuted mt-0.5">Tu cadete llegó y te está esperando</p>
+        </div>
+      </div>
+
+      <div class="pago-cuerpo">
+        <div class="pago-paso flex items-start justify-between gap-3" style="--i:1">
+          <div class="min-w-0">
+            <p id="pagoCadete" class="text-base font-extrabold text-brand-dark leading-tight break-words">Tu cadete</p>
+            <p id="pagoResumen" class="text-xs font-semibold text-brand-textMuted mt-0.5 break-words"></p>
+          </div>
+          <span class="text-2xl shrink-0" aria-hidden="true">🛵</span>
+        </div>
+
+        <div class="pago-paso pago-datos" style="--i:2">
+          <div class="pago-dato"><small>Medio</small><b>Efectivo</b></div>
+          <div class="pago-dato"><small>Pedido</small><b id="pagoNumero">#—</b></div>
+          <div class="pago-dato pago-dato--total"><small>Total</small><b id="pagoTotal">$0</b></div>
+        </div>
+
+        <div class="pago-paso pago-recorrido" style="--i:3">
+          <small>Retiro</small>
+          <p id="pagoOrigen">—</p>
+          <small>Entrega</small>
+          <p id="pagoDestino">—</p>
+        </div>
+      </div>
+
+      <div class="pago-paso pago-botones" style="--i:4">
+        <button id="btnPagoChat" type="button" class="pago-boton pago-boton--chat">💬 Chat</button>
+        <button id="btnPagoOk" type="button" class="pago-boton pago-boton--ok">Entendido</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '../scripts/conexion_supabase.js';
     import { crearResumenViaje, vigilarConexion, esperarMapaListo, asegurarMapLibre, ESPERA_MAPA_MS } from '../scripts/resumen_viaje.js';
@@ -297,6 +348,13 @@
     const CLAVE_COPIA = 'td_seguimiento_ultimo';
     const VIGENCIA_COPIA_MS = 12 * 60 * 60 * 1000;
     let relojCopia = null;
+
+    // Pago en proceso: solo por broadcast. El cadete repite 'cobro_en_proceso' mientras está en su pantalla de
+    // cobro; si deja de llegar un rato (volvió al mapa sin señal, cerró la app) se da por terminado.
+    const COBRO_VENCE_MIN_MS = 15000;
+    // La hoja se abre sola solo con el primer aviso; si toca "Entendido" no se reabre mientras siga el mismo cobro
+    let cobro = null;               // { monto, ultimo, venceMs }
+    let relojCobro = null;
 
     const $ = (id) => document.getElementById(id);
 
@@ -455,6 +513,17 @@
       $('btnCancelarPedido').addEventListener('click', handleCancelarPedido);
       $('btnReclamo').addEventListener('click', () => pedidoActivo && iniciarReclamo(pedidoActivo));
       $('btnReclamoFinal').addEventListener('click', () => pedidoActivo && iniciarReclamo(pedidoActivo));
+
+      $('btnPagoOk').addEventListener('click', descartarModalPago);
+      $('btnPagoChat').addEventListener('click', () => {
+        descartarModalPago();
+        irAlChat();
+      });
+      $('franjaPago').addEventListener('click', () => abrirModalPago());
+      $('modalPago').addEventListener('click', (e) => { if (e.target === e.currentTarget) descartarModalPago(); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && $('modalPago').classList.contains('abierto')) descartarModalPago();
+      });
 
       // Mensajes no leídos: se cuentan mientras el chat no está a la vista
       new IntersectionObserver(([entrada]) => {
@@ -662,6 +731,7 @@
         setGpsStatus('Esperando señal GPS');
       }
       if (finalizado) detenerRelojGps();
+      if (cobro && !puedeMostrarCobro()) terminarCobro();
 
       avisarTransicion(estado);
     }
@@ -1145,7 +1215,14 @@
           });
           if (payload.patente && tieneCadeteAsignado()) actualizarInsigniaPatente(payload.patente);
         })
-        // E) Cambios en la BD: así llega todo lo que decide el asignador del servidor (ofertas, rechazos,
+        // E) Pago en proceso: el cadete está en su pantalla de cobro (se repite mientras siga ahí)
+        .on('broadcast', { event: 'cobro_en_proceso' }, ({ payload }) => {
+          recibirCobro(payload);
+        })
+        .on('broadcast', { event: 'cobro_cancelado' }, ({ payload }) => {
+          if (esAvisoDelCadete(payload)) terminarCobro();
+        })
+        // F) Cambios en la BD: así llega todo lo que decide el asignador del servidor (ofertas, rechazos,
         //    esperas, cancelaciones) y lo que escribe el cadete
         .on(
           'postgres_changes',
@@ -1313,6 +1390,94 @@
     }
 
     // -------------------------------------------------------------------------
+    // PAGO EN PROCESO
+    // -------------------------------------------------------------------------
+    // Con cadete y sin terminar: un aviso atrasado no abre el cobro de un pedido ya entregado o cancelado
+    function puedeMostrarCobro() {
+      return tieneCadeteAsignado() && !ESTADOS_FINALES.includes(pedidoActivo.estado_pedido);
+    }
+
+    // El aviso es del cadete de este pedido
+    function esAvisoDelCadete(payload) {
+      if (!pedidoActivo || !payload) return false;
+      if (payload.id_pedido != null && !esPedidoEnPantalla(payload.id_pedido)) return false;
+      return payload.id_cadete == null || Number(payload.id_cadete) === Number(pedidoActivo.id_cadete);
+    }
+
+    function recibirCobro(payload) {
+      if (!esAvisoDelCadete(payload) || !puedeMostrarCobro()) return;
+      marcarActualizado();
+
+      const monto = Number(payload.monto) || Number(pedidoActivo.coste_pedido) || 0;
+      const repetirMs = Number(payload.repetir_ms) || 5000;
+      const nuevo = !cobro;
+      cobro = { monto, ultimo: Date.now(), venceMs: Math.max(COBRO_VENCE_MIN_MS, repetirMs * 3) };
+
+      pintarCobro();
+      if (!relojCobro) relojCobro = setInterval(vigilarCobro, 2000);
+      if (nuevo) {
+        navigator.vibrate?.([120, 60, 120]);
+        abrirModalPago();
+      }
+    }
+
+    // Sin avisos por un rato: el cadete ya no está en la pantalla de cobro
+    function vigilarCobro() {
+      if (cobro && Date.now() - cobro.ultimo > cobro.venceMs) terminarCobro();
+    }
+
+    function pintarCobro() {
+      if (!cobro || !pedidoActivo) return;
+      const monto = formatearPesos(cobro.monto);
+      $('pagoMonto').textContent = monto;
+      $('pagoTotal').textContent = monto;
+      $('franjaPagoMonto').textContent = monto;
+      $('pagoNumero').textContent = `#${pedidoActivo.id_pedido}`;
+
+      const vehiculo = [datosCadete?.vehiculo, datosCadete?.patente ? String(datosCadete.patente).toUpperCase() : '']
+        .filter(Boolean).join(' ');
+      $('pagoCadete').textContent = [nombreCadete, vehiculo].filter(Boolean).join(' · ');
+      $('pagoResumen').textContent = [pedidoActivo.inform_pedido, textoPaquete(pedidoActivo.tipo_paquete)].filter(Boolean).join(' · ');
+      $('pagoOrigen').textContent = $('labelDireccionOrg').textContent || '—';
+      $('pagoDestino').textContent = $('labelDireccionDest').textContent || '—';
+
+      // Con la hoja cerrada ("Entendido") queda la franja para volver a abrirla
+      $('franjaPago').classList.toggle('hidden', $('modalPago').classList.contains('abierto'));
+    }
+
+    function abrirModalPago() {
+      if (!cobro) return;
+      pintarCobro();
+      const modal = $('modalPago');
+      modal.classList.add('abierto');
+      modal.setAttribute('aria-hidden', 'false');
+      $('franjaPago').classList.add('hidden');
+      setTimeout(() => { if (modal.classList.contains('abierto')) $('btnPagoOk').focus({ preventScroll: true }); }, 450);
+    }
+
+    function cerrarModalPago() {
+      const modal = $('modalPago');
+      if (modal.contains(document.activeElement)) document.activeElement.blur();
+      modal.classList.remove('abierto');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+
+    // "Entendido": se cierra la hoja y queda la franja en la tarjeta de estado
+    function descartarModalPago() {
+      cerrarModalPago();
+      $('franjaPago').classList.toggle('hidden', !cobro);
+    }
+
+    // El cadete volvió al mapa, entregó o dejó de avisar: se cierra todo
+    function terminarCobro() {
+      cobro = null;
+      clearInterval(relojCobro);
+      relojCobro = null;
+      cerrarModalPago();
+      $('franjaPago').classList.add('hidden');
+    }
+
+    // -------------------------------------------------------------------------
     // AVISOS PUSH
     // -------------------------------------------------------------------------
     // Con un pedido en curso se ofrece avisarle cómo va aunque cierre la app. Si dice "Ahora no", no se
@@ -1362,6 +1527,8 @@
       detenerRelojGps();
       clearInterval(relojBusqueda);
       relojBusqueda = null;
+      clearInterval(relojCobro);
+      relojCobro = null;
       chat?.cerrar();
       mapa?.destruir();
       mapa = null;

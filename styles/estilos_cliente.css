@@ -281,3 +281,75 @@ body {
     clip-path: none;
   }
 }
+
+/* ---- Pago en proceso (seguimiento): hoja flotante que sube desde abajo, como la oferta de pedido de cadetes ---- */
+/* Va por encima de las barras (z 1100) y del diálogo de confirmar (1200), y por debajo de los avisos (1300) */
+.pago-velo {
+  position: fixed; inset: 0; z-index: 1250;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(17, 24, 39, .45);
+  opacity: 0; pointer-events: none; transition: opacity .3s;
+}
+.pago-velo.abierto { opacity: 1; pointer-events: auto; }
+.pago-card {
+  width: calc(100% - 24px); max-width: calc(28rem - 24px);
+  margin: 0 12px max(12px, env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 24px);
+  background: #FFFFFF; border: 1px solid #E6EBF1; border-radius: 28px;
+  box-shadow: 0 24px 60px rgba(17, 24, 39, .25);
+  overflow: hidden; display: flex; flex-direction: column;
+  transform: translateY(calc(100% + 24px));
+  transition: transform .45s cubic-bezier(.16, 1, .3, 1);
+}
+.pago-velo.abierto .pago-card { transform: none; }
+.pago-cabecera { background: #F1F4F8; padding: 16px 18px 18px; flex-shrink: 0; }
+.pago-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: #E6EBF1; color: #111827; font-size: 11px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: .05em; padding: 5px 11px; border-radius: 9999px;
+}
+.pago-chip i { width: 7px; height: 7px; border-radius: 9999px; background: #FF5A1F; position: relative; }
+.pago-chip i::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit;
+  animation: pagoLatido 1.4s ease-out infinite;
+}
+.pago-etiqueta { margin-top: 12px; font-size: 12px; font-weight: 700; color: #6B7280; }
+.pago-monto { font-size: 40px; line-height: 1.1; font-weight: 900; color: #111827; letter-spacing: -.02em; }
+.pago-cuerpo { padding: 14px 18px 0; overflow-y: auto; min-height: 0; flex: 1; }
+.pago-cuerpo > * + * { margin-top: 14px; }
+.pago-datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pago-dato { background: #F1F4F8; border-radius: 16px; padding: 9px 8px; text-align: center; min-width: 0; }
+.pago-dato small { display: block; font-size: 10px; font-weight: 800; color: #6B7280; text-transform: uppercase; letter-spacing: .05em; }
+.pago-dato b { display: block; margin-top: 2px; font-size: 15px; font-weight: 900; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pago-dato--total { background: #E6EBF1; }
+.pago-recorrido { border-left: 2px solid #D9E0E8; padding-left: 12px; }
+.pago-recorrido small { display: block; font-size: 11px; font-weight: 700; color: #6B7280; }
+.pago-recorrido p { font-size: 13px; font-weight: 700; color: #111827; overflow-wrap: anywhere; }
+.pago-recorrido p + small { margin-top: 6px; }
+.pago-botones { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; padding: 16px 18px 18px; flex-shrink: 0; }
+.pago-boton {
+  height: 52px; border-radius: 9999px; font-size: 13px; font-weight: 900; letter-spacing: .05em;
+  text-transform: uppercase; display: flex; align-items: center; justify-content: center; gap: 6px;
+  transition: transform .15s;
+}
+.pago-boton:active { transform: scale(.96); }
+.pago-boton--chat { background: #F1F4F8; border: 1px solid #D9E0E8; color: #111827; }
+.pago-boton--ok { background: #FF5A1F; color: #FFFFFF; box-shadow: 0 10px 26px rgba(255, 90, 31, .25); }
+/* Las filas entran una tras otra al abrirse */
+.pago-velo.abierto .pago-paso { animation: pagoPaso .5s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+@keyframes pagoPaso { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes pagoLatido { from { transform: scale(1); opacity: .7; } to { transform: scale(2.6); opacity: 0; } }
+
+/* Franja en la tarjeta de estado: queda a la vista al cerrar la hoja y la vuelve a abrir */
+.pago-franja {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+  padding: 10px 12px; border-radius: 14px; background: #E6EBF1; border: 1px solid #D9E0E8;
+  transition: background-color .2s;
+}
+.pago-franja:hover { background: #D9E0E8; }
+.pago-franja .pago-chip { background: #FFFFFF; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pago-card, .pago-velo { transition: none; }
+  .pago-velo.abierto .pago-paso, .pago-chip i::after { animation: none; }
+}
