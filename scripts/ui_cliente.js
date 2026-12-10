@@ -96,7 +96,7 @@ export function icono(nombre, clases = 'w-6 h-6') {
  * Las barras ya las pintó layout_previo.js apenas llegó el HTML (para que estén en pantalla durante la
  * carga); acá solo se vuelven a pintar si no estaban, y se les agrega la foto del cliente.
  * @param {Object} cliente - resultado de requerirCliente()
- * @param {'home'|'solicitar'|'seguimiento'|'historial'|'perfil'} pestanaActiva
+ * @param {'home'|'seguimiento'|'historial'|'perfil'} pestanaActiva
  * @param {string} titulo - título de la barra superior
  * @returns {{ acciones: HTMLElement }} contenedor para botones extra de la barra superior
  */
@@ -125,8 +125,9 @@ export function ocultarPantallaCarga() {
   setTimeout(() => pantalla.classList.add('hidden'), 300);
 }
 
-/** Indicador de pedido en curso en la pestaña Seguimiento */
+/** Pedido en curso: muestra la pestaña Seguimiento (solo aparece si hay uno) y su indicador */
 export function marcarSeguimientoActivo(activo) {
+  window.TDLayout?.mostrarSeguimiento(Boolean(activo));
   document.getElementById('tabTrackingPulse')?.classList.toggle('hidden', !activo);
 }
 

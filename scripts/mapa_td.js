@@ -4,7 +4,7 @@
 // Basado en SistemaCadetes/Scripts/mapa_td.js (pines, puck, ruta por calles): los cambios de lógica van en los
 // dos. La diferencia a propósito: en clientes TODOS los mapas son en modo claro (decisión del 01/12/2026),
 // así que el estilo, la ruta y los colores de abajo son los claros. Lo usan scripts/mapa_seguimiento.js
-// (seguimiento y detalle de pedidos) y templates/crear_pedido.html. Necesita maplibre-gl y styles/mapa_td.css.
+// (seguimiento y detalle de pedidos) y el pedido del Inicio (scripts/pedir_envio.js). Necesita maplibre-gl y styles/mapa_td.css.
 //   * cargarEstiloMapa(): estilo claro vectorial (OpenFreeMap Positron, sin clave) con nombres en español;
 //     si no carga, los mosaicos comunes de OpenStreetMap.
 //   * crearPin(): pin del local o del cliente (el texto va como texto, nunca como HTML).
@@ -14,8 +14,8 @@
 const ESTILO_VECTORIAL = 'https://tiles.openfreemap.org/styles/positron';
 
 // Colores de ruta pensados para fondo claro (los de cadetes, #00E58F y #FFC800, casi no se ven sobre blanco)
-export const COLOR_RUTA_RETIRO = '#00A86B';
-export const COLOR_RUTA_ENTREGA = '#E69500';
+// Color de todas las rutas: el naranja de la marca, al local y al cliente (el mismo en las tres apps)
+export const COLOR_RUTA = '#FF5A1F';
 
 // Respaldo si el estilo vectorial no carga: los mosaicos comunes de OpenStreetMap
 const ESTILO_RASTER = {
@@ -119,7 +119,7 @@ function capaAntesDeEtiquetas(map) {
 }
 
 // Dibuja (o reemplaza) la ruta [[lng, lat], ...] con borde oscuro y brillo del color indicado
-export function ponerRuta(map, coordenadas, color = COLOR_RUTA_RETIRO, id = 'ruta') {
+export function ponerRuta(map, coordenadas, color = COLOR_RUTA, id = 'ruta') {
   const datos = {
     type: 'Feature', properties: {},
     geometry: { type: 'LineString', coordinates: coordenadas || [] }
@@ -182,7 +182,7 @@ export function encuadrarRecorrido(map, { pitch = 50, bajada = false, duracion =
 
 // Pone los pines, encuadra con la "bajada" de cámara y después dibuja la ruta por calles.
 // Devuelve una promesa con la ruta por calles (o null si no hubo servicio / no hay retiro)
-export function mostrarOfertaEnMapa(map, pedido, { color = COLOR_RUTA_RETIRO, nombreLocal = 'Local', nombreCliente = 'Cliente', pitch = 50 } = {}) {
+export function mostrarOfertaEnMapa(map, pedido, { color = COLOR_RUTA, nombreLocal = 'Local', nombreCliente = 'Cliente', pitch = 50 } = {}) {
   if (!map || !pedido) return Promise.resolve(null);
   const dest = { lat: Number(pedido.latitud_dest) || -31.5390, lng: Number(pedido.longitud_dest) || -68.5320 };
   const orgLat = Number(pedido.latitud_org), orgLng = Number(pedido.longitud_org);

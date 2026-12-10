@@ -1,7 +1,7 @@
 // =========================================================================
 // SESIÓN DEL CLIENTE Y CONSULTAS COMUNES (APP CLIENTES)
 // =========================================================================
-// Usado por home.html, dashboard.html, crear_pedido.html, pedido_activo.html y configuracion.html.
+// Usado por home.html, dashboard.html, pedido_activo.html y configuracion.html.
 // login_google.html es la única página que crea la fila en 'Clientes' (pide el teléfono).
 import { supabase } from './conexion_supabase.js';
 import { ESTADOS_BUSQUEDA, esBusquedaVencida } from './busqueda_pedido.js';
@@ -15,7 +15,7 @@ export const PAGINAS = {
   },
   home: 'home.html',
   dashboard: 'dashboard.html',
-  crearPedido: 'crear_pedido.html',
+  crearPedido: 'home.html#pedir',   // pedir un envío vive en el Inicio (crear_pedido.html redirige acá)
   pedidoActivo: 'pedido_activo.html',
   configuracion: 'configuracion.html'
 };

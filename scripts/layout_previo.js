@@ -7,6 +7,8 @@
 //
 // Cada página indica su pestaña y título en el <body>: data-pestana="home" data-titulo="Inicio".
 // Para sumar una pestaña a la barra inferior: agregarla a PESTANAS (y su ícono a ICONOS).
+// Seguimiento solo aparece con un pedido en curso (o estando en esa página): cada página lo confirma con
+// marcarSeguimientoActivo() (ui_cliente.js) y el último valor queda guardado para pintar la barra sin parpadeo.
 (function () {
   const BASE = document.currentScript ? new URL('.', document.currentScript.src).href : '';
   const LOGO_TD = new URL('../images/Logo_svg.svg', BASE).href;
@@ -21,14 +23,20 @@
   const svg = (nombre) =>
     `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[nombre] || ''}</svg>`;
 
-  // Pedir va al medio. Perfil usa la foto del cliente en lugar de un ícono (icono: null)
+  // Pedir un envío vive en el Inicio. Perfil usa la foto del cliente en lugar de un ícono (icono: null).
+  // soloConPedido: la pestaña se ve solo con un pedido en curso
   const PESTANAS = [
     { id: 'home', href: 'home.html', texto: 'Home', icono: 'casa' },
-    { id: 'seguimiento', href: 'pedido_activo.html', texto: 'Seguimiento', icono: 'seguimiento' },
-    { id: 'solicitar', href: 'crear_pedido.html', texto: 'Pedir', icono: 'pedir' },
+    { id: 'seguimiento', href: 'pedido_activo.html', texto: 'Seguimiento', icono: 'seguimiento', soloConPedido: true },
     { id: 'historial', href: 'dashboard.html', texto: 'Mis pedidos', icono: 'historial' },
     { id: 'perfil', href: 'configuracion.html', texto: 'Perfil', icono: null }
   ];
+
+  // Último estado conocido de "hay pedido en curso" (lo actualiza mostrarSeguimiento)
+  const CLAVE_SEGUIMIENTO = 'td_seguimiento_activo';
+  const haySeguimientoGuardado = () => { try { return localStorage.getItem(CLAVE_SEGUIMIENTO) === '1'; } catch { return false; } };
+  // Columnas de la barra según cuántas pestañas se ven (escritas completas para que Tailwind las vea)
+  const COLUMNAS = { 3: 'grid-cols-3', 4: 'grid-cols-4' };
 
   // Clases de una pestaña activa o inactiva. Están escritas completas para que Tailwind las vea al compilar.
   // marcarPestana() las usa para cambiar la pestaña al instante cuando se la toca.
@@ -125,10 +133,12 @@
     barra.className = 'fixed inset-x-0 bottom-0 z-[1100] px-4 pointer-events-none';
     barra.style.paddingBottom = 'calc(env(safe-area-inset-bottom) + var(--margen-nav))';
     barra.setAttribute('aria-label', 'Navegación principal');
+    const verSeguimiento = pestanaActiva === 'seguimiento' || haySeguimientoGuardado();
+    const visibles = PESTANAS.filter(p => !p.soloConPedido || verSeguimiento);
     barra.innerHTML = `
       <div class="absolute inset-x-0 bottom-0 -top-10 pointer-events-none" aria-hidden="true"
         style="background: linear-gradient(to top, rgba(15,23,42,0.22) 0%, rgba(213,220,229,0.92) 45%, rgba(213,220,229,0) 100%)"></div>
-      <div class="relative mx-auto max-w-md grid grid-cols-5 grid-rows-1 rounded-full bg-brand-surface border border-brand-border shadow-[0_10px_30px_rgba(15,23,42,0.28)] pointer-events-auto" style="height: var(--alto-nav)">
+      <div class="relative mx-auto max-w-md grid ${COLUMNAS[visibles.length]} grid-rows-1 rounded-full bg-brand-surface border border-brand-border shadow-[0_10px_30px_rgba(15,23,42,0.28)] pointer-events-auto" style="height: var(--alto-nav)">
         ${PESTANAS.map(p => {
           const activa = p.id === pestanaActiva;
           const estilo = ESTILO_PESTANA[activa ? 'activa' : 'inactiva'];
@@ -141,7 +151,7 @@
           // El círculo activo va en posición absoluta: sube sin agrandar la fila ni sacar el texto de la barra
           return `
             <a href="${p.href}" data-pestana="${p.id}" ${activa ? 'aria-current="page" data-actual' : ''}
-              class="group relative h-full min-w-0 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold leading-tight transition-colors ${estilo.enlace}">
+              class="${visibles.includes(p) ? '' : 'hidden '}group relative h-full min-w-0 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold leading-tight transition-colors ${estilo.enlace}">
               <span class="relative w-8 h-8 flex items-center justify-center transition-transform duration-150 group-active:scale-90">
                 <span data-circulo class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full transition-all duration-300 ease-out ${estilo.circulo}">
                   ${p.icono ? svg(p.icono) : `<span id="avatarCuenta" class="w-full h-full rounded-full overflow-hidden bg-brand-surfaceLight text-[11px] font-extrabold text-brand-accent flex items-center justify-center border-2 ${estilo.avatar}"></span>`}
@@ -158,7 +168,23 @@
     precargarPestanas();
   }
 
-  window.TDLayout = { pintar };
+  /**
+   * Muestra u oculta la pestaña Seguimiento. En la propia página de seguimiento queda siempre visible.
+   * @param {boolean} activo - hay un pedido en curso
+   */
+  function mostrarSeguimiento(activo) {
+    try { localStorage.setItem(CLAVE_SEGUIMIENTO, activo ? '1' : '0'); } catch { /* sin almacenamiento */ }
+    const pestana = document.querySelector('#barraInferior a[data-pestana="seguimiento"]');
+    if (!pestana) return;
+    const ver = Boolean(activo) || document.body.dataset.pestana === 'seguimiento';
+    pestana.classList.toggle('hidden', !ver);
+    const grilla = pestana.parentElement;
+    const visibles = PESTANAS.length - (ver ? 0 : 1);
+    Object.values(COLUMNAS).forEach(c => grilla.classList.remove(c));
+    grilla.classList.add(COLUMNAS[visibles]);
+  }
+
+  window.TDLayout = { pintar, mostrarSeguimiento };
 
   const { pestana, titulo } = document.body.dataset;
   if (pestana) pintar(pestana, titulo);

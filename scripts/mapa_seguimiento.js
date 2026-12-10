@@ -8,15 +8,13 @@
 //   * el cadete con su moto o su auto (scripts/vehiculo_mapa.js), en 3D si el mapa está inclinado, que gira con
 //     el rumbo y se desliza suave entre una posición y la siguiente
 // Si no hay MapLibre o WebGL devuelve null y la página oculta el mapa.
-import { cargarEstiloMapa, crearPin, rutaOSRM, ponerRuta, COLOR_RUTA_RETIRO, COLOR_RUTA_ENTREGA } from './mapa_td.js';
+import { cargarEstiloMapa, crearPin, rutaOSRM, ponerRuta, COLOR_RUTA } from './mapa_td.js';
 import { crearPuckVehiculo, cambiarVehiculoPuck, rumboPuck, modoPuck } from './vehiculo_mapa.js';
 
 const PREFS = 'td_mapa_prefs_cliente';
 const PITCH_VISTA = 50;
 const PITCH_SEGUIR = 55;
 const ZOOM_SEGUIR = 16.5;
-const COLOR_RETIRO = COLOR_RUTA_RETIRO;    // como en cadetes: verde mientras va al local (tono para mapa claro)
-const COLOR_ENTREGA = COLOR_RUTA_ENTREGA;  // amarillo cuando va hacia el cliente
 const DURACION_DESLIZ_MS = 1000;
 
 const ICONO_SEGUIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>';
@@ -88,7 +86,7 @@ export async function crearMapaSeguimiento(marco, pedido, { interactivo = true, 
 
   let estado = pedido.estado_pedido;
   let rutaCoords = org ? [org, dest] : [];
-  const colorRuta = () => (estado === 'en_camino_entrega' ? COLOR_ENTREGA : COLOR_RETIRO);
+  const colorRuta = () => COLOR_RUTA;   // naranja de la marca, al local y al cliente
 
   const listo = map.loaded() ? Promise.resolve() : new Promise(r => map.once('load', r));
   listo.then(() => {
