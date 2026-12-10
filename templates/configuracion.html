@@ -114,6 +114,18 @@
       </button>
     </section>
 
+    <!-- Mis reclamos (historial y conversación en reclamos.html) -->
+    <a id="seccionReclamos" href="reclamos.html"
+      class="bg-brand-surface border border-brand-border rounded-3xl p-4 shadow-card flex items-center gap-3 hover:border-brand-accent/40 transition-colors">
+      <span class="w-11 h-11 rounded-2xl bg-red-50 text-brand-danger flex items-center justify-center text-xl shrink-0" aria-hidden="true">🚩</span>
+      <span class="min-w-0 flex-1">
+        <span class="block text-base font-extrabold text-brand-dark">Mis reclamos</span>
+        <span id="resumenReclamos" class="block text-sm text-brand-textMuted truncate">Tus reclamos y las respuestas de la central</span>
+      </span>
+      <span id="badgeReclamos" class="hidden min-w-6 h-6 px-2 rounded-full bg-brand-accent text-white text-xs font-black items-center justify-center shrink-0"></span>
+      <span class="text-brand-textMuted text-lg shrink-0" aria-hidden="true">›</span>
+    </a>
+
     <!-- Cuenta -->
     <section class="bg-brand-surface border border-brand-border rounded-3xl p-4 shadow-card" aria-labelledby="tituloCuenta">
       <h2 id="tituloCuenta" class="text-base font-extrabold text-brand-dark">Cuenta</h2>
@@ -142,6 +154,7 @@
       montarLayoutCliente, marcarSeguimientoActivo, mostrarErrorPagina, mostrarToast, confirmar, abrirHoja,
       hojaDatosFavorita, montarCamposFavorita, pintarAvatar, emojiFavorita, icono
     } from '../scripts/ui_cliente.js';
+    import { misReclamos } from '../scripts/reclamos.js';
     import { CENTRO_MAPA, buscarDirecciones, buscarEnMapa, sugerirDirecciones, precargarIndice, direccionDeCoords } from '../scripts/direcciones.js';
 
     let clienteActual = null;
@@ -173,12 +186,33 @@
           $('inpTelefono').focus({ preventScroll: true });
         }
 
+        pintarResumenReclamos();
         buscarPedidoEnCurso(clienteActual.id_cliente)
           .then(p => marcarSeguimientoActivo(Boolean(p)))
           .catch(err => console.warn('No se pudo consultar el pedido en curso:', err));
       } catch (err) {
         console.error('Error al iniciar Mi perfil:', err);
         mostrarErrorPagina(err.message || 'Error de conexión con el servidor.');
+      }
+    }
+
+    // Resumen de reclamos: cuántos siguen abiertos y si la central respondió algo sin leer
+    async function pintarResumenReclamos() {
+      try {
+        const lista = await misReclamos();
+        const abiertos = lista.filter(r => r.estado !== 'resuelto').length;
+        const sinLeer = lista.reduce((n, r) => n + (r.no_leidos || 0), 0);
+        if (lista.length) {
+          $('resumenReclamos').textContent = sinLeer
+            ? `La central te respondió · ${abiertos === 1 ? '1 abierto' : `${abiertos} abiertos`}`
+            : abiertos ? (abiertos === 1 ? '1 reclamo abierto' : `${abiertos} reclamos abiertos`) : 'Todos resueltos';
+        }
+        const badge = $('badgeReclamos');
+        badge.textContent = String(sinLeer);
+        badge.classList.toggle('hidden', !sinLeer);
+        badge.classList.toggle('flex', sinLeer > 0);
+      } catch (err) {
+        console.warn('[Perfil] No se pudo leer el resumen de reclamos:', err);
       }
     }
 

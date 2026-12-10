@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FF5A1F" />
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="../images/icons/icon.svg">
+  <link rel="apple-touch-icon" href="../images/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Todo Delivery">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Todo Delivery - Mis reclamos</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
+    rel="stylesheet">
+
+  <link rel="stylesheet" href="../styles/estilos_cliente.css" />
+  <!-- Tailwind compilado (npm run css). Va último en el <head>, igual que lo dejaba el CDN -->
+  <link rel="stylesheet" href="../styles/tailwind.css" />
+</head>
+
+<body class="font-sans antialiased selection:bg-brand-accent selection:text-white" data-pestana="perfil" data-titulo="Mis reclamos">
+
+  <header id="appBar"></header>
+  <nav id="barraInferior"></nav>
+  <script src="../scripts/layout_previo.js"></script>
+
+  <div id="cargandoPagina" class="fixed inset-0 z-[1000] flex flex-col items-center justify-center gap-5" role="status" aria-live="polite">
+    <div class="logo-cargando" aria-hidden="true">
+      <img class="logo-cargando-base" src="../images/Logo_svg.svg" alt="" />
+      <img class="logo-cargando-relleno" src="../images/Logo_svg.svg" alt="" />
+    </div>
+    <p class="text-center">
+      <span class="block text-base font-extrabold text-brand-dark">Cargando</span>
+      <span class="block text-sm font-semibold text-brand-textMuted">Reclamos</span>
+    </p>
+  </div>
+
+  <main id="contenidoPagina" class="hidden mx-auto w-full max-w-xl px-4 pt-5 espacio-nav flex flex-col gap-4">
+
+    <!-- Lista de reclamos -->
+    <section id="vistaLista" class="flex flex-col gap-4" aria-labelledby="tituloLista">
+      <div class="flex items-center justify-between gap-3 px-1">
+        <div class="min-w-0">
+          <a href="configuracion.html" class="text-sm font-bold text-brand-textMuted hover:text-brand-dark">← Mi perfil</a>
+          <h2 id="tituloLista" class="mt-1 text-xl font-extrabold text-brand-dark">Mis reclamos</h2>
+        </div>
+        <button id="btnNuevoReclamo" type="button"
+          class="h-11 px-4 rounded-xl bg-brand-accent text-white font-extrabold text-sm shadow-btn hover:bg-brand-accentHover transition-colors shrink-0">
+          Nuevo reclamo
+        </button>
+      </div>
+      <p class="px-1 -mt-2 text-sm text-brand-textMuted">Para reclamar por un pedido, abrilo desde "Mis pedidos" y tocá "Tuve un problema".</p>
+      <div id="listaReclamos" class="flex flex-col gap-2"></div>
+    </section>
+
+    <!-- Conversación de un reclamo -->
+    <section id="vistaReclamo" class="hidden flex flex-col gap-3" aria-labelledby="tituloReclamoAbierto">
+      <button id="btnVolverLista" type="button" class="self-start text-sm font-bold text-brand-textMuted hover:text-brand-dark px-1">← Mis reclamos</button>
+
+      <div class="bg-brand-surface border border-brand-border rounded-3xl p-4 shadow-card">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="chipEstado" class="px-2.5 py-0.5 rounded-full border text-xs font-bold"></span>
+          <span id="datoReclamo" class="text-xs font-semibold text-brand-textMuted"></span>
+        </div>
+        <h2 id="tituloReclamoAbierto" class="mt-2 text-lg font-extrabold text-brand-dark"></h2>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <a id="linkPedido" href="#" class="hidden h-10 px-3.5 rounded-xl bg-white border border-brand-border text-brand-dark text-sm font-bold items-center hover:border-brand-accent/50 transition-colors">Ver pedido</a>
+          <a id="linkWhatsapp" href="#" target="_blank" rel="noopener"
+            class="hidden h-10 px-3.5 rounded-xl bg-white border border-brand-border text-brand-dark text-sm font-bold items-center gap-1.5 hover:border-brand-success/60 transition-colors">
+            <span aria-hidden="true">💬</span> Seguir por WhatsApp
+          </a>
+        </div>
+      </div>
+
+      <div id="mensajes" class="flex flex-col gap-2.5 py-1" aria-live="polite"></div>
+
+      <p id="avisoResuelto" class="hidden px-3 py-2.5 rounded-xl bg-brand-successLight border border-brand-success/30 text-brand-success text-sm font-semibold">
+        ✅ La central dio este reclamo por resuelto. Si escribís, se vuelve a abrir.
+      </p>
+
+      <form id="formMensaje" class="sticky bottom-24 flex items-end gap-2 bg-brand-bg/95 backdrop-blur py-2">
+        <label for="inpMensaje" class="sr-only">Mensaje para la central</label>
+        <textarea id="inpMensaje" rows="1" maxlength="1000" placeholder="Escribile a la central…"
+          class="flex-1 min-h-12 max-h-32 px-4 py-3 rounded-2xl bg-white border border-brand-border text-base text-brand-dark placeholder:text-brand-textMuted/70 focus:outline-none focus:border-brand-accent resize-none"></textarea>
+        <button id="btnEnviarMensaje" type="submit"
+          class="h-12 px-4 rounded-2xl bg-brand-accent text-white font-extrabold text-sm shadow-btn hover:bg-brand-accentHover disabled:opacity-50 transition-colors">Enviar</button>
+      </form>
+    </section>
+  </main>
+
+  <script type="module">
+    import { requerirCliente, buscarPedidoEnCurso } from '../scripts/sesion_cliente.js';
+    import { montarLayoutCliente, marcarSeguimientoActivo, mostrarErrorPagina, mostrarToast } from '../scripts/ui_cliente.js';
+    import {
+      misReclamos, verReclamo, escribirEnReclamo, escucharReclamos, iniciarReclamo, enlaceWhatsappCentral,
+      textoWhatsapp, errorReclamo, ESTADOS_RECLAMO
+    } from '../scripts/reclamos.js';
+
+    const $ = (id) => document.getElementById(id);
+    let cliente = null;
+    let reclamos = [];
+    let abierto = null;   // { reclamo, mensajes }
+    let enviando = false;
+
+    iniciar();
+
+    async function iniciar() {
+      try {
+        cliente = await requerirCliente();
+        if (!cliente) return;
+        montarLayoutCliente(cliente, 'perfil', 'Mis reclamos');
+
+        $('btnNuevoReclamo').addEventListener('click', async () => {
+          const reclamo = await iniciarReclamo(null);
+          if (reclamo) mostrarReclamo(reclamo.id_reclamo, { apilar: true });
+        });
+        $('btnVolverLista').addEventListener('click', () => mostrarLista({ apilar: true }));
+        $('formMensaje').addEventListener('submit', enviarMensaje);
+        $('inpMensaje').addEventListener('input', ajustarAlto);
+        window.addEventListener('popstate', () => {
+          const id = Number(new URLSearchParams(location.search).get('reclamo'));
+          id ? mostrarReclamo(id) : mostrarLista();
+        });
+
+        escucharReclamos(cliente.id_cliente, ({ id_reclamo }) => {
+          if (abierto && abierto.reclamo.id_reclamo === id_reclamo) mostrarReclamo(id_reclamo);
+          else if (!$('vistaLista').classList.contains('hidden')) cargarLista();
+        });
+
+        const id = Number(new URLSearchParams(location.search).get('reclamo'));
+        id ? await mostrarReclamo(id) : await mostrarLista();
+
+        buscarPedidoEnCurso(cliente.id_cliente)
+          .then(p => marcarSeguimientoActivo(Boolean(p)))
+          .catch(err => console.warn('No se pudo consultar el pedido en curso:', err));
+      } catch (err) {
+        console.error('Error al iniciar Mis reclamos:', err);
+        mostrarErrorPagina(err.message || 'Error de conexión con el servidor.');
+      }
+    }
+
+    function hace(fecha) {
+      const d = new Date(fecha);
+      const seg = (Date.now() - d.getTime()) / 1000;
+      if (seg < 60) return 'recién';
+      if (seg < 3600) return `hace ${Math.floor(seg / 60)} min`;
+      if (seg < 86400) return `hace ${Math.floor(seg / 3600)} h`;
+      return d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+    }
+
+    function hora(fecha) {
+      const d = new Date(fecha);
+      const hoy = d.toDateString() === new Date().toDateString();
+      return d.toLocaleString('es-AR', hoy ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function pintarChip(nodo, estado) {
+      const def = ESTADOS_RECLAMO[estado] || ESTADOS_RECLAMO.abierto;
+      nodo.textContent = def.texto;
+      nodo.className = `px-2.5 py-0.5 rounded-full border text-xs font-bold ${def.clases}`;
+    }
+
+    // ---------- Lista ----------
+    async function mostrarLista({ apilar = false } = {}) {
+      abierto = null;
+      if (apilar) history.pushState({}, '', 'reclamos.html');
+      $('vistaReclamo').classList.add('hidden');
+      $('vistaLista').classList.remove('hidden');
+      await cargarLista();
+    }
+
+    async function cargarLista() {
+      try {
+        reclamos = await misReclamos();
+        pintarLista();
+      } catch (err) {
+        console.error('[Reclamos] No se pudo cargar la lista:', err);
+        $('listaReclamos').innerHTML = '<p class="py-8 text-center text-sm font-semibold text-brand-danger">No se pudieron cargar tus reclamos.</p>';
+      }
+    }
+
+    function pintarLista() {
+      const cont = $('listaReclamos');
+      if (!reclamos.length) {
+        cont.innerHTML = `
+          <div class="py-10 px-6 text-center bg-brand-surface border border-brand-border rounded-3xl">
+            <p class="text-3xl" aria-hidden="true">🙌</p>
+            <p class="mt-2 font-extrabold text-brand-dark">No tenés reclamos</p>
+            <p class="mt-1 text-sm text-brand-textMuted">Si algo sale mal con un envío, avisanos y lo resolvemos.</p>
+          </div>`;
+        return;
+      }
+      cont.replaceChildren(...reclamos.map(r => {
+        const fila = document.createElement('button');
+        fila.type = 'button';
+        fila.className = 'w-full text-left p-4 bg-brand-surface border border-brand-border rounded-2xl shadow-card hover:border-brand-accent/40 transition-colors flex items-start gap-3';
+        fila.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span data-chip></span>
+              <span data-dato class="text-xs font-semibold text-brand-textMuted"></span>
+            </div>
+            <p data-motivo class="mt-1.5 font-extrabold text-brand-dark truncate"></p>
+            <p data-ultimo class="text-sm text-brand-textMuted truncate"></p>
+          </div>
+          <div class="flex flex-col items-end gap-1.5 shrink-0">
+            <span data-cuando class="text-xs text-brand-textMuted"></span>
+            <span data-nuevos class="hidden min-w-5 h-5 px-1.5 rounded-full bg-brand-accent text-white text-xs font-black items-center justify-center"></span>
+          </div>`;
+        pintarChip(fila.querySelector('[data-chip]'), r.estado);
+        fila.querySelector('[data-dato]').textContent = `#${r.id_reclamo}${r.id_pedido ? ` · Pedido #${r.id_pedido}` : ''}`;
+        fila.querySelector('[data-motivo]').textContent = r.motivo;
+        fila.querySelector('[data-ultimo]').textContent = `${r.ultimo_autor === 'central' ? 'Central: ' : ''}${r.ultimo_texto || ''}`;
+        fila.querySelector('[data-cuando]').textContent = hace(r.actualizado_en);
+        if (r.no_leidos > 0) {
+          const nuevos = fila.querySelector('[data-nuevos]');
+          nuevos.textContent = String(r.no_leidos);
+          nuevos.classList.remove('hidden');
+          nuevos.classList.add('flex');
+        }
+        fila.addEventListener('click', () => mostrarReclamo(r.id_reclamo, { apilar: true }));
+        return fila;
+      }));
+    }
+
+    // ---------- Conversación ----------
+    async function mostrarReclamo(id, { apilar = false } = {}) {
+      if (apilar) history.pushState({ reclamo: id }, '', `reclamos.html?reclamo=${id}`);
+      $('vistaLista').classList.add('hidden');
+      $('vistaReclamo').classList.remove('hidden');
+      try {
+        abierto = await verReclamo(id);
+        pintarReclamo();
+      } catch (err) {
+        console.error('[Reclamos] No se pudo abrir:', err);
+        mostrarToast('No se pudo abrir el reclamo.', { tipo: 'error' });
+        mostrarLista({ apilar: true });
+      }
+    }
+
+    function pintarReclamo() {
+      const { reclamo: r, mensajes } = abierto;
+      pintarChip($('chipEstado'), r.estado);
+      $('datoReclamo').textContent = `Reclamo #${r.id_reclamo}${r.id_pedido ? ` · Pedido #${r.id_pedido}` : ''}`;
+      $('tituloReclamoAbierto').textContent = r.motivo;
+      $('avisoResuelto').classList.toggle('hidden', r.estado !== 'resuelto');
+
+      const linkPedido = $('linkPedido');
+      linkPedido.classList.toggle('hidden', !r.id_pedido);
+      linkPedido.classList.toggle('flex', Boolean(r.id_pedido));
+      if (r.id_pedido) linkPedido.href = `pedido_activo.html?id_pedido=${r.id_pedido}`;
+
+      enlaceWhatsappCentral(textoWhatsapp(r)).then(href => {
+        const link = $('linkWhatsapp');
+        link.classList.toggle('hidden', !href);
+        link.classList.toggle('flex', Boolean(href));
+        if (href) link.href = href;
+      });
+
+      const cont = $('mensajes');
+      cont.replaceChildren(...mensajes.map(m => {
+        if (m.autor === 'sistema') {
+          const p = document.createElement('p');
+          p.className = 'self-center px-3 py-1 rounded-full bg-brand-surfaceLight text-xs font-semibold text-brand-textMuted text-center';
+          p.textContent = `${m.texto} · ${hora(m.creado_en)}`;
+          return p;
+        }
+        const mio = m.autor === 'cliente';
+        const caja = document.createElement('div');
+        caja.className = mio
+          ? 'self-end max-w-[85%] px-4 py-2.5 rounded-2xl rounded-br-md bg-brand-accent text-white'
+          : 'self-start max-w-[85%] px-4 py-2.5 rounded-2xl rounded-bl-md bg-white border border-brand-border text-brand-dark';
+        caja.innerHTML = '<p class="text-[15px] whitespace-pre-wrap break-words"></p><p class="mt-1 text-[11px] font-semibold"></p>';
+        caja.firstElementChild.textContent = m.texto;
+        const pie = caja.lastElementChild;
+        pie.textContent = `${mio ? 'Vos' : 'Central'} · ${hora(m.creado_en)}`;
+        pie.classList.add(mio ? 'text-white/75' : 'text-brand-textMuted');
+        if (mio) pie.classList.add('text-right');
+        return caja;
+      }));
+      requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
+    }
+
+    function ajustarAlto() {
+      const t = $('inpMensaje');
+      t.style.height = 'auto';
+      t.style.height = `${Math.min(t.scrollHeight, 128)}px`;
+    }
+
+    async function enviarMensaje(e) {
+      e.preventDefault();
+      const texto = $('inpMensaje').value.trim();
+      if (!texto || enviando || !abierto) return;
+      enviando = true;
+      $('btnEnviarMensaje').disabled = true;
+      try {
+        abierto = await escribirEnReclamo(abierto.reclamo.id_reclamo, texto);
+        $('inpMensaje').value = '';
+        ajustarAlto();
+        pintarReclamo();
+      } catch (err) {
+        console.error('[Reclamos] No se pudo enviar el mensaje:', err);
+        mostrarToast(errorReclamo(err), { tipo: 'error' });
+      } finally {
+        enviando = false;
+        $('btnEnviarMensaje').disabled = false;
+      }
+    }
+  </script>
+</body>
+
+</html>

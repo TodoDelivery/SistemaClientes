@@ -2,7 +2,8 @@
 // ENVIAR-PUSH: arma y manda las notificaciones push de un pedido
 // =========================================================================
 // La llama el disparador push_pedidos (tabla Pedidos) con la fila de antes y la de después, cada vez
-// que cambia el estado, el cadete o el chat. Decide qué aviso corresponde, busca los celulares del
+// que cambia el estado, el cadete o el chat. También push_reclamos (Reclamos_mensajes) cuando la central
+// responde o cambia el estado de un reclamo: { reclamo_mensaje }. Decide qué aviso corresponde, busca los celulares del
 // destinatario en Push_suscripciones y les manda el aviso. Si un celular ya no existe (404/410), lo borra.
 //
 // Seguridad: solo acepta llamadas con el header x-push-secreto (lo manda el disparador). Las claves VAPID
@@ -202,6 +203,27 @@ async function avisosDelCambio(viejo: Fila, nuevo: Fila): Promise<Aviso[]> {
   return avisos;
 }
 
+/** Aviso de un mensaje de la central (o cambio de estado) en un reclamo. Lo manda el disparador push_reclamos */
+async function avisosDeReclamo(mensaje: Fila): Promise<Aviso[]> {
+  if (!mensaje?.id_reclamo || !['central', 'sistema'].includes(mensaje.autor)) return [];
+  const { data: r } = await supabase.from('Reclamos')
+    .select('id_reclamo, id_cliente, id_cad, id_pedido, estado').eq('id_reclamo', mensaje.id_reclamo).maybeSingle();
+  if (!r) return [];
+  const id = r.id_reclamo;
+  const sobre = r.id_pedido ? ` · Pedido #${r.id_pedido}` : '';
+  const titulo = mensaje.autor === 'central'
+    ? `Respuesta de la central${sobre}`
+    : r.estado === 'resuelto' ? `Reclamo resuelto${sobre}` : `Novedades de tu reclamo${sobre}`;
+  const base = { titulo, texto: recortar(mensaje.texto), tag: `reclamo-${id}`, ttl: 24 * UNA_HORA };
+  if (r.id_cliente) {
+    return [{ ...base, destino: { id_cliente: String(r.id_cliente) }, url: `${URL_CLIENTES}reclamos.html?reclamo=${id}` }];
+  }
+  if (r.id_cad) {
+    return [{ ...base, destino: { id_cad: Number(r.id_cad) }, url: `${URL_CADETES}reclamos.html?id_cad=${r.id_cad}&reclamo=${id}` }];
+  }
+  return [];
+}
+
 /** Manda un aviso a todos los celulares del destinatario. Devuelve cuántos lo aceptaron */
 async function enviar(aviso: Aviso) {
   let consulta = supabase.from('Push_suscripciones').select('endpoint, claves');
@@ -246,6 +268,8 @@ Deno.serve(async (req) => {
     if (cuerpo.prueba) {
       // Aviso de prueba a un cadete o cliente: { prueba: { id_cad } } o { prueba: { id_cliente } }
       avisos = [{ destino: cuerpo.prueba, titulo: 'Prueba de Todo Delivery', texto: 'Si ves esto, los avisos funcionan.', url: '/', tag: 'prueba', ttl: 600 }];
+    } else if (cuerpo.reclamo_mensaje) {
+      avisos = await avisosDeReclamo(cuerpo.reclamo_mensaje);
     } else {
       avisos = await avisosDelCambio(cuerpo.old || {}, cuerpo.new || {});
     }
