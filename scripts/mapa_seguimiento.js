@@ -5,9 +5,11 @@
 //   * selector 3D / 2D (se recuerda entre visitas; si inclina con dos dedos, el selector acompaña)
 //   * botón para seguir al cadete en vivo o volver a ver todo el recorrido
 //   * botón "mi ubicación" (pide el GPS del celular solo si el cliente lo toca)
-//   * el cadete como "puck" con flecha de rumbo que se desliza suave entre una posición y la siguiente
+//   * el cadete con su moto o su auto (scripts/vehiculo_mapa.js), en 3D si el mapa está inclinado, que gira con
+//     el rumbo y se desliza suave entre una posición y la siguiente
 // Si no hay MapLibre o WebGL devuelve null y la página oculta el mapa.
 import { cargarEstiloMapa, crearPin, rutaOSRM, ponerRuta, COLOR_RUTA_RETIRO, COLOR_RUTA_ENTREGA } from './mapa_td.js';
+import { crearPuckVehiculo, cambiarVehiculoPuck, rumboPuck, modoPuck } from './vehiculo_mapa.js';
 
 const PREFS = 'td_mapa_prefs_cliente';
 const PITCH_VISTA = 50;
@@ -106,17 +108,13 @@ export async function crearMapaSeguimiento(marco, pedido, { interactivo = true, 
   // ---------------- Cadete (puck animado) ----------------
   let puckMarker = null;
   let puckEl = null;
+  let vehiculo = '';   // texto de vehiculo_cad; llega con los datos del cadete (setVehiculo)
   const anim = { desde: null, hasta: null, t0: 0, pos: null, rumbo: null, frame: 0 };
 
   function crearPuck(pos) {
-    const raiz = document.createElement('div');
-    raiz.innerHTML = `
-      <div class="td-puck sin-rumbo">
-        <div class="td-puck__halo"></div>
-        <div class="td-puck__cono"></div>
-        <div class="td-puck__punto"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5 18.5 19 12 15.2 5.5 19z"/></svg></div>
-      </div>`;
-    puckEl = raiz.firstElementChild;
+    const { raiz, puck } = crearPuckVehiculo(vehiculo);
+    puckEl = puck;
+    modoPuck(puckEl, map);
     puckMarker = new maplibregl.Marker({ element: raiz, rotationAlignment: 'map', pitchAlignment: 'map' })
       .setLngLat(pos).addTo(map);
     anim.pos = pos;
@@ -139,6 +137,7 @@ export async function crearMapaSeguimiento(marco, pedido, { interactivo = true, 
     if (rumbo != null) {
       anim.rumbo = rumbo;
       puckMarker.setRotation(rumbo);
+      rumboPuck(puckEl, rumbo);
       puckEl.classList.remove('sin-rumbo');
     }
     anim.desde = actual;
@@ -161,6 +160,7 @@ export async function crearMapaSeguimiento(marco, pedido, { interactivo = true, 
     anim.frame = 0;
     puckMarker?.remove();
     puckMarker = null;
+    puckEl = null;
     anim.pos = null;
     if (cam.modo === 'seguir') cam.modo = 'vista';
     actualizarBotones();
@@ -261,6 +261,9 @@ export async function crearMapaSeguimiento(marco, pedido, { interactivo = true, 
     actualizarBotones();
   }
 
+  // El vehículo pasa a 3D cuando el mapa se inclina (con el botón o con dos dedos) y vuelve a 2D plano
+  map.on('pitch', () => modoPuck(puckEl, map));
+
   if (interactivo) {
     // Si el cliente mueve el mapa con el dedo, la cámara deja de seguir/encuadrar sola
     ['dragstart', 'rotatestart', 'pitchstart', 'zoomstart'].forEach(ev =>
@@ -345,5 +348,11 @@ export async function crearMapaSeguimiento(marco, pedido, { interactivo = true, 
     try { map.remove(); } catch { /* ya removido */ }
   }
 
-  return { moverCadete, setEstado, encuadrar: () => { cam.modo = 'vista'; encuadrar(); actualizarBotones(); }, destruir, map };
+  // Moto o auto del cadete ('Moto - ABC123', 'Auto'…): si el puck ya está en el mapa, lo cambia
+  function setVehiculo(texto) {
+    vehiculo = texto || '';
+    cambiarVehiculoPuck(puckEl, vehiculo);
+  }
+
+  return { moverCadete, setEstado, setVehiculo, encuadrar: () => { cam.modo = 'vista'; encuadrar(); actualizarBotones(); }, destruir, map };
 }

@@ -863,6 +863,7 @@
       $('cadeteAvatarInitials').textContent = iniciales(nombreCadete);
       $('cadeteNombreText').textContent = nombreCadete;
       $('cadeteVehiculo').textContent = datos.vehiculo || 'Vehículo sin cargar';
+      if (datos.vehiculo) mapa?.setVehiculo(datos.vehiculo);
       actualizarInsigniaPatente(datos.patente);
       configurarBotonLlamar(datos.telefono);
     }
@@ -968,6 +969,7 @@
       }
       mapa = creado;
       mapa.setEstado(pedidoActivo?.estado_pedido);
+      if (datosCadete?.vehiculo) mapa.setVehiculo(datosCadete.vehiculo);
       if (posicionPendiente && tieneCadeteAsignado()) mapa.moverCadete(posicionPendiente.lat, posicionPendiente.lng);
       posicionPendiente = null;
       actualizarVista();
@@ -1199,7 +1201,10 @@
         .on('broadcast', { event: 'cadete_conectado' }, ({ payload }) => {
           if (!tieneCadeteAsignado()) return;
           if (payload?.patente) actualizarInsigniaPatente(payload.patente);
-          if (payload?.vehiculo) $('cadeteVehiculo').textContent = payload.vehiculo;
+          if (payload?.vehiculo) {
+            $('cadeteVehiculo').textContent = payload.vehiculo;
+            mapa?.setVehiculo(payload.vehiculo);
+          }
         })
         // C) Mensajes de chat en vivo (el historial los pinta y avisa si son nuevos)
         .on('broadcast', { event: 'mensaje_chat' }, ({ payload }) => {
