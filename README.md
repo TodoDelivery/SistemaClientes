@@ -1,10 +1,16 @@
 # Todo Delivery · App de clientes
 
-App web (mobile first) con la que los clientes piden un cadete, cotizan el envío, siguen el pedido en vivo y chatean con el cadete.
+App web (mobile first, instalable como PWA) con la que los clientes piden un envío, eligen el vehículo, siguen el
+pedido en vivo, chatean con el cadete y hacen reclamos.
 
-Es un **sitio estático sin build**: HTML + módulos JS del navegador. Supabase (Auth, base de datos y Realtime), Leaflet y supabase-js se cargan por CDN con **versión fija**. Tailwind está **compilado** en `styles/tailwind.css` (se genera con `npm run css` y se commitea).
+Está hecha en **SvelteKit 2 + Svelte 5 + Tailwind 4**, compilada como sitio estático (`adapter-static`, una sola
+página). Usa Supabase (Auth con Google, base de datos, Realtime y Edge Functions) y MapLibre GL para los mapas.
 
-Comparte el proyecto de Supabase con la **app de cadetes**, que vive en otro repo. Las dos apps se coordinan a través de la tabla `Pedidos` y de canales Realtime. Ese acuerdo es el [contrato con la app de cadetes](#contrato-con-la-app-de-cadetes) y **no se puede cambiar de un solo lado**.
+Comparte el proyecto de Supabase con la **app de cadetes** y el **panel de admin**, que viven en otros repos. Las
+apps se coordinan a través de la tabla `Pedidos` y de canales Realtime. Ese acuerdo es el
+[contrato con la app de cadetes](#contrato-con-la-app-de-cadetes) y **no se puede cambiar de un solo lado**.
+
+> La UI anterior (HTML + JS sin compilar, páginas en `templates/`) quedó en el historial con la marca `ui-vieja`.
 
 ---
 
@@ -16,91 +22,53 @@ Comparte el proyecto de Supabase con la **app de cadetes**, que vive en otro rep
 4. [Publicar (Netlify)](#publicar-netlify)
 5. [Contrato con la app de cadetes](#contrato-con-la-app-de-cadetes)
 6. [Cómo no romperla](#cómo-no-romperla)
-7. [Actualizar dependencias](#actualizar-dependencias)
-8. [Decisiones y limitaciones conocidas](#decisiones-y-limitaciones-conocidas)
+7. [Decisiones y limitaciones conocidas](#decisiones-y-limitaciones-conocidas)
 
 ---
 
 ## Estructura
 
-Las páginas viven en `templates/`, los módulos en `scripts/` y el CSS en `styles/`. `index.html` y `404.html` quedan en la raíz: son la entrada del sitio y la página de error que Netlify toma de la raíz publicada.
-
-Cada enlace es relativo **al archivo que lo escribe**: desde una página, un módulo es `../scripts/archivo.js`, el CSS es `../styles/estilos_cliente.css` y otra página es `pagina.html` (todas son hermanas dentro de `templates/`). Si se mueve un archivo de carpeta hay que corregir cada import y cada enlace: `npm run verificar` lo detecta antes de que llegue al navegador.
-
 ```
-├── index.html              Entrada: redirige a templates/home.html
-├── 404.html                Página de error (Netlify la busca en la raíz publicada)
-│
-├── templates/
-│   ├── login_google.html   Login con Google y alta del cliente (pide teléfono la primera vez)
-│   ├── home.html           "Home": resumen mensual, gráficos y estadísticas del cliente
-│   ├── dashboard.html      "Mis pedidos": pedidos en curso + historial
-│   ├── crear_pedido.html   "Pedir": mapa, direcciones, favoritas, cotización y alta del pedido
-│   ├── pedido_activo.html  "Seguimiento": estado, cadete, GPS, chat. CORRE EL MOTOR DE ASIGNACIÓN
-│   └── configuracion.html  "Perfil": datos, teléfono, ubicaciones favoritas, cerrar sesión
-│
-├── scripts/
-│   ├── conexion_supabase.js  Cliente de Supabase (URL + clave pública)
-│   ├── busqueda_pedido.js    Búsqueda de cadete: estados, texto del panel y cancelar (la asignación la hace el servidor)
-│   ├── sesion_cliente.js     Sesión, datos del cliente, favoritas, consultas comunes
-│   ├── chat_pedido.js        Historial del chat: mensajes en vivo + guardado en Pedidos.Chat_pedido
-│   ├── ui_cliente.js         Barra superior e inferior, toasts, hojas modales, formatos, íconos
-│   ├── direcciones.js        Búsqueda de direcciones (índice local + Nominatim) y dirección de un punto
-│   ├── indice_direcciones.js Buscador sobre el índice local de Pico Truncado (sin DOM ni red)
-│   ├── (el tema de Tailwind está en tailwind/cliente.config.cjs)
-│   └── verificar.mjs         Verificación estática (ver "Cómo no romperla"). No se publica
-│
-├── styles/
-│   └── estilos_cliente.css   Estilos compartidos (zonas seguras, Leaflet oscuro, animaciones)
-│
-├── datos/
-│   └── pico_truncado.json    Índice de calles, números, esquinas, barrios y lugares (generado, no editar)
-├── herramientas/
-│   └── generar_indice_direcciones.mjs   Arma datos/pico_truncado.json desde OpenStreetMap. No se publica
-│
-├── docs/contrato_app_cadetes.md   Especificación completa: datos, estados, motor, canales
-├── docs/asignacion_por_cercania.md   Cómo se elige al cadete (cercanía + 3 rechazos) y cómo verificarlo
-├── netlify.toml
-└── package.json            Solo scripts de desarrollo (no hay dependencias)
+├── src/
+│   ├── app.html, app.css           Página base y estilos globales (tema de Tailwind 4 en app.css)
+│   ├── routes/
+│   │   ├── +layout.svelte / .ts    Sin SSR ni prerender: todo corre en el navegador
+│   │   └── +page.svelte            La app: Inicio (pedir envío), Mis Pedidos, Perfil y el pedido activo
+│   └── lib/
+│       ├── components/             Pantallas y piezas (AuthGate = ingreso con Google, QuickRideRequestCard = pedir,
+│       │                           ActiveOrderView = seguimiento, OrdersView = historial, WalletHistoryView = perfil…)
+│       ├── services/               Supabase, cotización, búsqueda de cadete, chat, avisos push, direcciones, mapas
+│       └── stores/                 Bandeja de notificaciones
+├── static/                         Se publica tal cual: sw.js (PWA + push), manifest, íconos, índice de direcciones
+├── supabase/                       Migraciones de la base (de las tres apps) y Edge Functions (avisos push)
+├── herramientas/                   Generador del índice de direcciones (`npm run indice`)
+└── docs/                           Contrato con la app de cadetes y asignación por cercanía
 ```
-
-Qué importa cada página:
-
-| Página | Usa |
-|---|---|
-| todas menos login | `sesion_cliente.js` + `ui_cliente.js` |
-| `crear_pedido.html` | + `busqueda_pedido.js` (cancelar pedidos viejos) + `direcciones.js` |
-| `pedido_activo.html` | + `busqueda_pedido.js` (texto de la búsqueda, cancelar) + `chat_pedido.js` |
-| `configuracion.html` | + `direcciones.js` |
-
----
 
 ## Correr en local
 
-Requisito: Node 18 o superior (solo para el servidor local y la verificación).
-
 ```bash
-npm run dev          # http://localhost:5173
-npm run verificar    # chequeo estático, tarda segundos
-npm run indice       # regenera datos/pico_truncado.json desde OpenStreetMap (necesita internet)
+npm install
+npm run dev        # servidor de desarrollo (en la carpeta del sistema se usa el puerto 5540)
+npm run build      # compila a build/, como en Netlify
+npm run preview    # sirve build/ para probar la versión de producción
 ```
 
-Sirve cualquier servidor estático, por ejemplo Live Server de VS Code. **No abrir los HTML con doble clic** (`file://`): los módulos no cargan. GPS, Web Locks y el portapapeles requieren HTTPS o `localhost`.
-
-Para probar la tarifa nocturna de día: `templates/crear_pedido.html?simular_nocturno=1`.
+El login con Google necesita que la URL local esté en Supabase (ver abajo).
 
 ---
 
 ## Configurar Supabase
 
-Los datos de conexión están en [`scripts/conexion_supabase.js`](scripts/conexion_supabase.js). La clave es la **publishable/anon**, pensada para el navegador. La seguridad la dan las políticas RLS, no esconder la clave. **Nunca** poner ahí la `service_role`.
+Los datos de conexión están en [`src/lib/services/supabase.ts`](src/lib/services/supabase.ts). La clave es la **publishable/anon**, pensada para el navegador. La seguridad la dan las políticas RLS, no esconder la clave. **Nunca** poner ahí la `service_role`.
 
 ### 1. Autenticación con Google
 
 - *Authentication → Providers → Google*: habilitado.
-- *Authentication → URL Configuration → Redirect URLs*: agregar **cada** dominio donde corra la app, apuntando a `templates/login_google.html`:
-  - `http://localhost:5173/templates/login_google.html`
-  - `https://<tu-sitio>.netlify.app/templates/login_google.html`
+- *Authentication → URL Configuration → Redirect URLs*: agregar **cada** dominio donde corra la app (el login
+  vuelve a la raíz del sitio):
+  - `http://localhost:5540/**` (servidor de desarrollo)
+  - `https://clientestododelivery.netlify.app/**`
   - el dominio propio, si se usa uno
 
   Si falta la URL, Google no vuelve a la app después del login.
@@ -155,16 +123,19 @@ create policy "cadetes_select" on public."Cadetes" for select to authenticated u
 
 ## Publicar (Netlify)
 
-1. *Add new site → Import from Git* → este repo.
-2. Build command: **vacío**. Publish directory: **`.`** Ya vienen en [`netlify.toml`](netlify.toml).
-3. Agregar la URL del sitio en Supabase (ver [Autenticación con Google](#1-autenticación-con-google)).
+Sitio `clientestododelivery`. La configuración está en [`netlify.toml`](netlify.toml):
 
-`netlify.toml` ya incluye:
+- **Build:** `npm run build`, publica `build/` (Node 22). Solo llega al sitio lo compilado.
+- **Direcciones viejas:** `/templates/*` redirige a `/` conservando los parámetros (`?id_pedido=…&chat=1`,
+  `?reclamo=…`). Las usan las apps instaladas con la UI anterior y los avisos push ya enviados.
+- **Una sola página:** cualquier otra ruta la resuelve `index.html`.
+- **Caché:** `_app/immutable/` (archivos con hash) se guarda un año; el resto y `sw.js` se revisan siempre.
 
-- **`Cache-Control: no-cache`**: los `.js` no tienen hash en el nombre. Sin esto, después de un deploy el navegador puede mezclar un HTML nuevo con un módulo viejo y la página no carga.
-- **404 para `docs/`, `herramientas/`, `README.md`, `package.json` y `scripts/verificar.mjs`**, que no son parte de la app. Ojo: `scripts/` **sí** se publica, porque ahí viven los módulos de la app; solo se bloquea el verificador.
+La **publicación automática está bloqueada**: un push a `main` arma el deploy pero no lo publica. Se publica a mano
+desde el panel de Netlify.
 
-Cualquier otro hosting estático sirve (Vercel, GitHub Pages, Cloudflare Pages) siempre que respete esas dos cosas y sirva por HTTPS.
+El service worker se llama `sw.js` en la raíz, igual que en la UI anterior: así los celulares que ya tenían la app
+la actualizan solos y no pierden la suscripción a los avisos.
 
 ---
 
@@ -189,13 +160,13 @@ La especificación completa está en [`docs/contrato_app_cadetes.md`](docs/contr
 | `pedido-en-curso-{id}` | `mensaje_chat` | ambos | `{ id_mensaje, id_pedido, id_emisor, id_receptor, remitente, texto, hora: 'HH:MM', timestamp }` |
 | `cadetes-disponibles` | Presence (`track`) | Cadete → panel de admin (esta app ya no lo escucha) | `{ id_cad, nombre, coords: { lat, lng }, coords_ts, estado_cad, patente, vehiculo_cad }` |
 
-**Chat guardado:** cada `mensaje_chat` queda además en `Pedidos.Chat_pedido` (texto con un array JSON de esos mensajes, sin `id_pedido`). Lo escriben las dos apps con `chat_pedido.js`, que está **copiado en los dos repos**: se cambian juntos.
+**Chat guardado:** cada `mensaje_chat` queda además en `Pedidos.Chat_pedido` (texto con un array JSON de esos mensajes, sin `id_pedido`). Lo escriben las dos apps: en clientes con `src/lib/services/chatPedido.ts` y en cadetes con `Scripts/chat_pedido.js`. Se cambian juntos.
 
 **Tiempos:** la oferta al cadete vence a los `TIMEOUT_OFERTA_MS = 20000` (20 s). Tiene que ser **mayor** que el timer del modal del cadete (15 s).
 
 **Asignación por cercanía:** el servidor ofrece primero al cadete libre más cercano al punto de retiro (Haversine con la ubicación que cada cadete manda en su latido, `cadete_latido`; solo cuenta si tiene un fix GPS real). Después de 3 ofertas sin aceptar, sigue por `id_cad` sin tener en cuenta la distancia.
 
-**Regla:** cualquier cambio en estas tablas va en **los dos repos a la vez**, y se actualiza `docs/contrato_app_cadetes.md`. `npm run verificar` avisa si alguno de estos nombres desaparece del código de clientes, pero no puede revisar el otro repo.
+**Regla:** cualquier cambio en estas tablas va en **los dos repos a la vez**, y se actualiza `docs/contrato_app_cadetes.md`. 
 
 ---
 
@@ -207,25 +178,15 @@ La especificación completa está en [`docs/contrato_app_cadetes.md`](docs/contr
 npm run verificar
 ```
 
-Detecta, sin abrir el navegador:
-
-- errores de sintaxis en los `.js` y en los `<script type="module">` de cada página;
-- imports a archivos o funciones que no existen, rutas rotas entre carpetas e imports que se escapan del repo;
-- IDs usados desde JS que no están en el HTML, IDs duplicados y enlaces a páginas inexistentes;
-- librerías de CDN sin versión exacta;
-- nombres del contrato con cadetes que desaparecieron.
-
-No hay CI: la verificación se corre a mano antes de cada commit.
+Corre `svelte-check` (tipos y errores de Svelte) y `vite build` (que compile igual que en Netlify).
 
 ### Reglas del código
 
-- **Texto de usuarios siempre como texto:** `textContent`, o `escaparHtml()` si hay que armar HTML. Aplica a chat, direcciones, nombres, favoritas y `inform_pedido`. Nunca meterlo crudo en `innerHTML`.
-- **Escrituras sobre `Pedidos` siempre condicionales** (bloqueo optimista): `.eq('id_pedido', X).in('estado_pedido', [...])` y compañía. Si el UPDATE no devuelve filas, alguien cambió el pedido en el mismo instante; hay que releer, no pisar. Ver `script_asignacion.js`.
-- **Esta app no asigna cadetes.** No escribir `estado_pedido` ni `id_cadete` de un pedido en búsqueda (el servidor lo rechaza): la UI se arma leyendo la fila del pedido (`textoBusqueda()` en `busqueda_pedido.js`).
-- **Clases de Tailwind escritas completas** (`'bg-brand-accent'`, no `'bg-' + color`): la compilación solo incluye las clases que encuentra escritas en el HTML y el JS.
-- **Después de agregar o cambiar clases de Tailwind, o de tocar el tema** (`tailwind/cliente.config.cjs`): `npm run css` y commitear `styles/tailwind.css`. Si no, la clase nueva no tiene estilo. El `<link>` de `tailwind.css` va último en el `<head>`, para que gane sobre `estilos_cliente.css` igual que cuando lo insertaba el CDN.
-- **Un `<fieldset>` con contenido que scrollea lleva `min-w-0`**. Si no, ensancha la página más que la pantalla del celular.
-- Páginas nuevas: copiar la estructura de `dashboard.html` (`#appBar`, `#barraInferior`, `layout_previo.js`, `#cargandoPagina`, `#contenidoPagina`, y `data-pestana`/`data-titulo` en el `<body>`), llamar a `requerirCliente()` y `montarLayoutCliente()`, y si va en la barra inferior, sumarla a `PESTANAS` en `layout_previo.js`.
+- **Esta app no asigna cadetes.** No escribir `estado_pedido` ni `id_cadete` de un pedido en búsqueda (el trigger `asignador_guardia` lo rechaza): la UI se arma leyendo la fila del pedido. Para cancelar se usa la función `cancelar_pedido_cliente`.
+- **El precio lo fija el servidor:** la app manda el pedido y la base calcula `coste_pedido`. Lo que muestra la app es una estimación con las mismas tarifas.
+- **Texto de usuarios siempre como texto:** Svelte ya escapa `{texto}`. No usar `{@html}` con chat, direcciones, nombres ni `inform_pedido`.
+- **Escrituras sobre `Pedidos` condicionales** (`.eq('id_pedido', X).in('estado_pedido', [...])`): si no devuelve filas, alguien cambió el pedido en el mismo instante; hay que releer, no pisar.
+- **Efectos de Svelte 5:** un `$effect` que escribe estado que él mismo lee entra en un bucle infinito. Usar `untrack` para lo que no tiene que disparar el efecto (ver `ActiveOrderView.svelte`).
 
 ### Pruebas manuales antes de publicar un cambio grande
 
@@ -244,32 +205,16 @@ Con 2 o 3 sesiones de cadete abiertas en la app de cadetes:
 
 ---
 
-## Actualizar dependencias
-
-Todas están fijadas. **Actualizar de a una y probar**:
-
-| Dependencia | Dónde | Cómo actualizar |
-|---|---|---|
-| supabase-js `2.116.0` | `conexion_supabase.js` | Ver la última 2.x en <https://esm.sh/@supabase/supabase-js@2> (la primera línea muestra la versión) |
-| Tailwind `3.4.17` (compilado) | `tailwind/compilar.mjs` | Cambiar la versión ahí y correr `npm run css`. **No pasar a v4 sin revisar**: cambia la configuración del tema |
-| Leaflet `1.9.4` | `<link>` y `<script>` de `crear_pedido`, `pedido_activo` y `configuracion` | Mismo número en CSS y JS |
-| serve `14.2.4` | `package.json` (solo desarrollo) | — |
-
-Después de actualizar: `npm run verificar` y las pruebas manuales.
-
----
-
 ## Decisiones y limitaciones conocidas
 
 La lista completa de pendientes (cola de pedidos, cálculos en el servidor y mejoras menores) está en la
 [sección 14 del contrato](docs/contrato_app_cadetes.md#14-fuera-de-alcance--pendiente).
 
-- **La asignación de cadetes la hace el servidor** (funciones de Postgres + pg_cron, `supabase/migrations/20261115100000_asignador_en_servidor.sql`; ver la [sección 7 del contrato](docs/contrato_app_cadetes.md)). Esta app crea el pedido y solo mira cómo avanza: el cliente puede cerrarla y la búsqueda sigue. `scripts/busqueda_pedido.js` arma el texto del panel a partir de la fila del pedido.
+- **La asignación de cadetes la hace el servidor** (funciones de Postgres + pg_cron, `supabase/migrations/20261115100000_asignador_en_servidor.sql`; ver la [sección 7 del contrato](docs/contrato_app_cadetes.md)). Esta app crea el pedido y solo mira cómo avanza: el cliente puede cerrarla y la búsqueda sigue. `src/lib/services/busqueda.ts` arma el texto del panel a partir de la fila del pedido.
 - **Durante la búsqueda la app no puede escribir `estado_pedido` ni `id_cadete`:** el trigger `asignador_guardia` rechaza esos `UPDATE`. Para cancelar se usa la función `cancelar_pedido_cliente`.
 - **Búsquedas abandonadas:** un pedido que sigue sin cadete más de 30 minutos lo cancela el servidor.
 - **Si el latido de pg_cron se detiene** (`select * from cron.job` no muestra `asignador-tick`), las ofertas dejan de vencer y los pedidos en espera no se retoman; la primera oferta y los rechazos siguen funcionando porque no dependen del latido.
-- **El total se calcula en el cliente** (`coste_pedido`). Con backend, recalcularlo del lado del servidor.
-- **El chat se guarda en `Pedidos.Chat_pedido`** además de ir por broadcast. Cliente y cadete escriben la misma columna sin bloqueo, así que `chat_pedido.js` guarda siempre la unión de mensajes y la repara si una escritura pisó a la otra. Con backend conviene pasarlo a una función que agregue el mensaje de forma atómica.
-- **Direcciones:** mientras se escribe, la app sugiere desde `datos/pico_truncado.json`, un índice de Pico Truncado armado con datos de OpenStreetMap (calles con número, esquinas, barrios y lugares). Los números que no están cargados en OSM se estiman con la numeración de la calle y la app avisa que la ubicación es aproximada. Lo que no está en el índice se busca con el botón en Nominatim, un servicio público con máximo 1 consulta por segundo y sin autocompletado. OSM tiene pocos comercios cargados: los que falten se pueden agregar en [openstreetmap.org](https://www.openstreetmap.org) y regenerar con `npm run indice`. Los datos son ODbL: el índice lleva la atribución.
-- **Tailwind compilado y commiteado:** `styles/tailwind.css` es un archivo generado. No editarlo a mano; se regenera con `npm run css` (necesita internet la primera vez, para bajar Tailwind con `npx`).
+- **El total lo calcula el servidor** (trigger `pedidos_validar_y_cotizar_alta`): la app muestra una estimación con las mismas tarifas, pero el monto que vale es el que guarda la base.
+- **El chat se guarda en `Pedidos.Chat_pedido`** además de ir por broadcast. Cliente y cadete escriben la misma columna sin bloqueo, así que `chatPedido.ts` guarda siempre la unión de mensajes y la repara si una escritura pisó a la otra. Con backend conviene pasarlo a una función que agregue el mensaje de forma atómica.
+- **Direcciones:** mientras se escribe, la app sugiere desde `static/datos/pico_truncado.json`, un índice de Pico Truncado armado con datos de OpenStreetMap (calles con número, esquinas, barrios y lugares). Los números que no están cargados en OSM se estiman con la numeración de la calle y la app avisa que la ubicación es aproximada. Lo que no está en el índice se busca con el botón en Nominatim, un servicio público con máximo 1 consulta por segundo y sin autocompletado. OSM tiene pocos comercios cargados: los que falten se pueden agregar en [openstreetmap.org](https://www.openstreetmap.org) y regenerar con `npm run indice`. Los datos son ODbL: el índice lleva la atribución.
 - **Teléfonos de prueba:** `549264123456` y `549264000000` (los que cargaba el prototipo) se tratan como "sin teléfono" y la app pide completarlo.

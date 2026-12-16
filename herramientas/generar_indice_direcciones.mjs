@@ -3,7 +3,7 @@
 // =========================================================================
 // Uso: `npm run indice` (o `node herramientas/generar_indice_direcciones.mjs`) desde la raíz del repo.
 // Baja de OpenStreetMap (Overpass) las calles, los números de puerta, los barrios y los lugares con
-// nombre de Pico Truncado, y escribe datos/pico_truncado.json, que la app usa para sugerir
+// nombre de Pico Truncado, y escribe static/datos/pico_truncado.json, que la app usa para sugerir
 // direcciones mientras se escribe (ver scripts/direcciones.js).
 //
 // `--desde archivo.json` usa una respuesta de Overpass ya guardada en vez de bajarla.
@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SALIDA = path.join(raiz, 'datos', 'pico_truncado.json');
+const SALIDA = path.join(raiz, 'static', 'datos', 'pico_truncado.json');
 const CIUDAD = 'Pico Truncado';
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 

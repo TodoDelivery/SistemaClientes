@@ -1,14 +1,13 @@
 # Reglas de este repo
 
-## Tailwind compilado (obligatorio)
+App de clientes en **SvelteKit 2 + Svelte 5 + Tailwind 4** (sitio estático compilado; ver `README.md`).
 
-Este repo usa Tailwind **compilado y commiteado**, no por CDN. Cada vez que se agregue, cambie o quite una clase de
-Tailwind en un `.html` o `.js`, o se toque el tema en `tailwind/*.config.cjs`:
-
-1. Correr `npm run css`.
-2. Commitear `styles/tailwind.css` **en el mismo commit** que el cambio.
-
-Si no se corre, la clase nueva queda sin estilo en producción. Escribir las clases completas (nunca `'bg-' + color`).
-No editar a mano el CSS generado ni volver a agregar el `<script>` del CDN.
+- **Tailwind se compila al hacer el build** (`@tailwindcss/vite`): no hay CSS generado para commitear. Escribir las
+  clases completas (nunca `'bg-' + color`), porque la compilación solo ve las clases escritas enteras.
+- **Antes de cada commit:** `npm run verificar` (svelte-check + build).
+- **Servidor local:** `npm run dev` (en el sistema se usa el puerto 5540, entrada `clientes-svelte` de `.claude/launch.json`).
+- **Publicar:** Netlify compila con `npm run build` y publica `build/`. La publicación automática está bloqueada:
+  después del push hay que publicar el deploy a mano.
+- `supabase/` tiene las migraciones de la base **de las tres apps** y las Edge Functions; no es parte del sitio.
 
 Más reglas del sistema en `../CLAUDE.md`.

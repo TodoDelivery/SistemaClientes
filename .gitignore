@@ -2,6 +2,12 @@
 node_modules/
 .netlify/
 
+# Generado por SvelteKit / Vite (se rearma con npm run build; Netlify lo compila al publicar)
+.svelte-kit/
+build/
+tsconfig.tsbuildinfo
+vite.config.ts.timestamp-*
+
 # Variables locales (la app no las usa hoy, pero no deben subirse si se agregan)
 .env
 .env.*
@@ -14,5 +20,5 @@ Thumbs.db
 
 templates_pruebas
 
-# UI nueva en SvelteKit: es otro repo (TD-UI-v2), con su propio git
+# Copia de trabajo del repo anterior de la UI nueva (TD-UI-v2): ya no se usa, la app vive en src/
 NUEVA_UI/
