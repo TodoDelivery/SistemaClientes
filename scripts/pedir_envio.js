@@ -790,7 +790,7 @@ function recalcularCotizacionUI() {
   $('cotizTarifaNocturna').textContent = cot.esNocturno ? `+${formatearPesos(cot.recargo)}` : formatearPesos(0);
   $('cotizTotal').textContent = formatearPesos(cot.total);
   $('textoDistancia').textContent = `${km} km aprox.`;
-  $('accionDetalle').textContent = `${cot.esNocturno ? '🌙 Tarifa nocturna' : 'Tarifa estándar'} · ${km} km · Efectivo`;
+  $('accionDetalle').textContent = `${cot.esNocturno ? '🌙 Tarifa nocturna' : 'Tarifa estándar'} · ${km} km`;
 }
 
 // -------------------------------------------------------------------------

@@ -892,7 +892,7 @@
         </div>
 
         <footer class="visual-footer">
-          © 2026 TodoDelivery. Todos los derechos reservados.
+          © <span data-anio-actual>2026</span> TodoDelivery. Todos los derechos reservados.
         </footer>
       </section>
 
@@ -995,6 +995,12 @@
   <!-- ========================================================
        LÓGICA: SESIÓN, SPLASH Y AUTENTICACIÓN GOOGLE
        ======================================================== -->
+  <script>
+    // Año del pie siempre actualizado
+    document.querySelectorAll('[data-anio-actual]').forEach((el) => {
+      el.textContent = String(new Date().getFullYear());
+    });
+  </script>
   <script type="module">
     let conexionMod, sesionMod;
     try {

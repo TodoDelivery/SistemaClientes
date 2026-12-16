@@ -13,3 +13,6 @@ Thumbs.db
 !.vscode/settings.json
 
 templates_pruebas
+
+# UI nueva en SvelteKit: es otro repo (TD-UI-v2), con su propio git
+NUEVA_UI/
