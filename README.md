@@ -158,7 +158,7 @@ La especificación completa está en [`docs/contrato_app_cadetes.md`](docs/contr
 | `pedido-en-curso-{id}` | `cadete_conectado` | Cadete → Cliente | `{ id_pedido, id_cadete, patente, vehiculo, timestamp }` |
 | `pedido-en-curso-{id}` | `ubicacion_cadete` | Cadete → Cliente | `{ id_pedido, id_cadete, patente, vehiculo, coords: { lat, lng, accuracy, heading, speed, timestamp } }` |
 | `pedido-en-curso-{id}` | `mensaje_chat` | ambos | `{ id_mensaje, id_pedido, id_emisor, id_receptor, remitente, texto, hora: 'HH:MM', timestamp }` |
-| `cadetes-disponibles` | Presence (`track`) | Cadete → panel de admin (esta app ya no lo escucha) | `{ id_cad, nombre, coords: { lat, lng }, coords_ts, estado_cad, patente, vehiculo_cad }` |
+| `cadetes-disponibles` | Presence (`track`) | Cadete → panel de admin y esta app (cadetes en vivo en el mapa de pedir y conteo por vehículo) | `{ id_cad, nombre, coords: { lat, lng }, coords_ts, estado_cad, patente, vehiculo_cad }` |
 
 **Chat guardado:** cada `mensaje_chat` queda además en `Pedidos.Chat_pedido` (texto con un array JSON de esos mensajes, sin `id_pedido`). Lo escriben las dos apps: en clientes con `src/lib/services/chatPedido.ts` y en cadetes con `Scripts/chat_pedido.js`. Se cambian juntos.
 
