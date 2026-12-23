@@ -1,6 +1,16 @@
 <script lang="ts">
   import { fade, scale } from 'svelte/transition';
-  import { X, Flag, MessageCircle } from 'lucide-svelte';
+  import {
+    Banknote,
+    Bike,
+    Flag,
+    MessageCircle,
+    MessageSquareText,
+    Package,
+    PackageX,
+    Smartphone,
+    X
+  } from 'lucide-svelte';
   import type { PedidoRow } from '$lib/services/supabase';
   import {
     LARGO_MAX_RECLAMO,
@@ -128,7 +138,21 @@
                 : 'bg-[#F7F4F0] border-[#DCD5CC] text-[#111317] hover:border-[#CC4F1C]/60'
             }`}
           >
-            <span class="text-lg" aria-hidden="true">{motivo.icono}</span>
+            <span class="w-9 h-9 rounded-xl bg-white border border-[#E4DDD4] text-[#CC4F1C] flex items-center justify-center shrink-0" aria-hidden="true">
+              {#if motivo.id === 'no_llego'}
+                <PackageX class="w-4 h-4" />
+              {:else if motivo.id === 'incompleto'}
+                <Package class="w-4 h-4" />
+              {:else if motivo.id === 'cadete'}
+                <Bike class="w-4 h-4" />
+              {:else if motivo.id === 'cobro'}
+                <Banknote class="w-4 h-4" />
+              {:else if motivo.id === 'cuenta'}
+                <Smartphone class="w-4 h-4" />
+              {:else}
+                <MessageSquareText class="w-4 h-4" />
+              {/if}
+            </span>
             <span class="flex-1">{motivo.texto}</span>
           </button>
         {/each}

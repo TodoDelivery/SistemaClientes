@@ -3,18 +3,22 @@
   import { fade, fly, scale } from 'svelte/transition';
   import {
     ArrowLeft,
+    Banknote,
+    Bell,
     Bike,
     Car,
+    CheckCircle2,
     Clock,
     Flag,
     MapPin,
     MessageSquareText,
+    Package,
     Phone,
+    Search,
     Send,
+    ShieldCheck,
     Sparkles,
-    XCircle,
-    Banknote,
-    Bell
+    XCircle
   } from 'lucide-svelte';
   import {
     SUPABASE_ANON_KEY,
@@ -35,7 +39,6 @@
   } from '$lib/services/busqueda';
   import {
     ESTADOS_FINALES,
-    emojiPaquete,
     estadoUI,
     formatearFechaPedido,
     formatearPesos,
@@ -220,14 +223,14 @@
 
     if (estado === 'cancelado') {
       return {
-        icono: '❌',
+        tipoIcono: 'cancelado' as const,
         titulo: 'Pedido cancelado',
         detalle: pedido.motivo_cancelacion || 'Podés volver a pedir el envío cuando quieras.'
       };
     }
     if (estado === 'entregado' || estado === 'rendido') {
       return {
-        icono: '✅',
+        tipoIcono: 'entregado' as const,
         titulo: '¡Pedido entregado!',
         detalle: pedido.tiempo_pedido
           ? `Viaje de ${pedido.tiempo_pedido} min · ¡Gracias por usar Todo Delivery!`
@@ -237,27 +240,27 @@
     if (enBusqueda || !pedido.id_cadete) {
       const txt = textoBusqueda(pedido, nombreOfertado);
       return {
-        icono: '🔍',
+        tipoIcono: 'buscando' as const,
         titulo: txt.titulo,
         detalle: txt.detalle
       };
     }
     if (estado === 'asignado') {
       return {
-        icono: '🛵',
+        tipoIcono: 'asignado' as const,
         titulo: 'Tu cadete va a retirar el pedido',
         detalle: 'Te avisamos apenas retire y salga hacia la entrega.'
       };
     }
     if (estado === 'en_camino_entrega') {
       return {
-        icono: '📦',
+        tipoIcono: 'en_camino' as const,
         titulo: 'Tu pedido va en camino',
         detalle: 'Seguí a tu cadete en vivo en el mapa.'
       };
     }
     return {
-      icono: '📦',
+      tipoIcono: 'en_camino' as const,
       titulo: estado,
       detalle: ''
     };
@@ -747,7 +750,7 @@
   });
 </script>
 
-<div in:fly={{ y: 12, duration: 240 }} class="space-y-5">
+<div in:fly={{ y: 12, duration: 240 }} class="space-y-6">
   <!-- Top Bar + Multi-Order Switcher -->
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-3">
@@ -772,10 +775,24 @@
 
     <div
       class={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-[12.5px] font-bold border shadow-2xs ${
-        estadoUI(pedido).pillClass
+        enBusqueda
+          ? 'bg-[#FDF2EA] border-[#EBB897] text-[#9A330B]'
+          : estado === 'cancelado'
+            ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+            : finalizado
+              ? 'bg-[#ECFDF3] border-[#BBF7D0] text-[#166534]'
+              : 'bg-[#111317] border-white/15 text-white'
       }`}
     >
-      <span>{infoEstado.icono}</span>
+      {#if enBusqueda}
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-[#CC4F1C]/30 border-t-[#CC4F1C] animate-spin"></span>
+      {:else if estado === 'cancelado'}
+        <XCircle class="w-3.5 h-3.5" />
+      {:else if finalizado}
+        <CheckCircle2 class="w-3.5 h-3.5" />
+      {:else}
+        <span class="w-2 h-2 rounded-full bg-[#F5925B] animate-pulse"></span>
+      {/if}
       <span>{estadoUI(pedido).texto}</span>
     </div>
   </div>
@@ -839,46 +856,75 @@
 
       <!-- Tarjeta de Estado + Pasos + Franja Pago + Acciones -->
       <div class="bg-white rounded-[30px] border border-[#DED8D0] shadow-[0_10px_30px_rgba(17,19,23,0.05)] p-6 space-y-4">
-        <div class="flex items-start gap-3.5">
-          <div class="w-12 h-12 rounded-2xl bg-[#FDF2EA] border border-[#EBB897] flex items-center justify-center text-2xl shrink-0">
-            {infoEstado.icono}
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-start gap-3.5 min-w-0">
+            <div class="w-11 h-11 rounded-2xl bg-[#FDF2EA] border border-[#EBB897] text-[#CC4F1C] flex items-center justify-center shrink-0">
+              {#if infoEstado.tipoIcono === 'cancelado'}
+                <XCircle class="w-5 h-5 text-[#DC2626]" />
+              {:else if infoEstado.tipoIcono === 'entregado'}
+                <CheckCircle2 class="w-5 h-5 text-[#16A34A]" />
+              {:else if infoEstado.tipoIcono === 'buscando'}
+                <Search class="w-5 h-5" />
+              {:else if infoEstado.tipoIcono === 'asignado'}
+                <Bike class="w-5 h-5" />
+              {:else}
+                <Package class="w-5 h-5" />
+              {/if}
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#554F49]">
+                Estado del pedido · #{pedido.id_pedido}
+              </p>
+              <h2 class="text-[18px] font-extrabold text-[#111317] leading-snug" aria-live="polite">
+                {infoEstado.titulo}
+              </h2>
+              <p class="text-[13px] font-medium text-[#4B4640] mt-0.5">
+                {infoEstado.detalle}
+              </p>
+            </div>
           </div>
-          <div class="min-w-0 flex-1">
-            <p class="text-[11.5px] font-bold uppercase tracking-wider text-[#554F49]">
-              Pedido #{pedido.id_pedido}
-            </p>
-            <h2 class="text-[18px] font-extrabold text-[#111317] leading-snug" aria-live="polite">
-              {infoEstado.titulo}
-            </h2>
-            <p class="text-[13px] font-medium text-[#4B4640] mt-0.5">
-              {infoEstado.detalle}
-            </p>
-          </div>
+
+          {#if estado !== 'cancelado'}
+            <span class="text-[12px] font-bold text-[#9A330B] shrink-0 tabular-nums">
+              Paso {etapaActual + 1} de {PASOS.length}
+            </span>
+          {/if}
         </div>
 
         {#if estado !== 'cancelado'}
-          <ol class="grid grid-cols-4 gap-2 pt-1" aria-label="Progreso del pedido">
+          {@const progresoPct = etapaActual === 3 ? 'w-full' : etapaActual === 2 ? 'w-3/4' : etapaActual === 1 ? 'w-1/2' : 'w-1/4'}
+          <div class="w-full h-2 bg-[#ECE6DF] rounded-full overflow-hidden">
+            <div class={`h-full bg-gradient-to-r from-[#CC4F1C] to-[#F5925B] rounded-full transition-all duration-700 ${progresoPct}`}></div>
+          </div>
+
+          <ol class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1" aria-label="Progreso del pedido">
             {#each PASOS as paso, i (paso)}
               {@const entregado = etapaActual === 3}
               {@const hecho = i < etapaActual || (entregado && i === etapaActual)}
               {@const actual = i === etapaActual && !entregado}
-              <li class="min-w-0">
-                <span
-                  class={`block h-1.5 rounded-full transition-all ${
-                    hecho
-                      ? 'bg-[#CC4F1C]'
-                      : actual
-                        ? 'bg-[#F5925B] animate-pulse'
-                        : 'bg-[#E5DFD7]'
-                  }`}
-                ></span>
-                <span
-                  class={`mt-1.5 block text-[11.5px] font-bold truncate ${
-                    hecho || actual ? 'text-[#111317]' : 'text-[#5E5851]'
+              <li
+                class={`rounded-[18px] border p-3 transition-colors ${
+                  actual
+                    ? 'bg-[#FDF2EA] border-[#CC4F1C]'
+                    : hecho
+                      ? 'bg-[#FDF2EA] border-[#EBB897]'
+                      : 'bg-[#F7F4F0] border-[#DCD5CC]'
+                }`}
+              >
+                <p
+                  class={`text-[10.5px] font-bold uppercase tracking-wider ${
+                    hecho || actual ? 'text-[#9A330B]' : 'text-[#554F49]'
                   }`}
                 >
-                  {paso}
-                </span>
+                  {i + 1}. {paso}
+                </p>
+                <p
+                  class={`text-[12.5px] font-bold mt-0.5 truncate ${
+                    hecho || actual ? 'text-[#111317]' : 'text-[#4B4640]'
+                  }`}
+                >
+                  {hecho ? 'Confirmado' : actual ? 'En curso' : 'Pendiente'}
+                </p>
               </li>
             {/each}
           </ol>
@@ -909,7 +955,7 @@
 
         {#if enBusqueda}
           <div class="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2.5 flex items-center gap-2 text-[12.5px] font-semibold text-[#92400E]">
-            <span aria-hidden="true">⏳</span>
+            <Clock class="w-4 h-4 shrink-0 text-[#D97706]" />
             <span>Podés cambiar de pestaña o cerrar la app: el servidor sigue buscando y te avisamos.</span>
           </div>
         {/if}
@@ -918,7 +964,7 @@
           <button
             type="button"
             onclick={() => (showCancelConfirm = true)}
-            class="w-full h-11 rounded-full bg-[#FEF2F2] border border-[#FECACA] hover:bg-[#DC2626] hover:text-white hover:border-[#DC2626] text-[#B91C1C] text-[13px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            class="w-full py-3 px-5 rounded-full bg-[#F7F4F0] border border-[#D4CCC2] text-[#3D3833] hover:bg-[#111317] hover:text-white hover:border-[#111317] text-[13px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <XCircle class="w-4 h-4" />
             Cancelar pedido
@@ -1120,7 +1166,7 @@
           >
             <div class="flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
-                <div class="w-11 h-11 rounded-2xl bg-white text-[#111317] flex items-center justify-center text-sm font-extrabold shrink-0">
+                <div class="w-11 h-11 rounded-full bg-white text-[#111317] flex items-center justify-center text-sm font-extrabold shrink-0">
                   {iniciales(cadeteDatos?.nombre)}
                 </div>
                 <div class="min-w-0">
@@ -1219,65 +1265,52 @@
             Este pedido finalizó sin cadete asignado.
           </div>
         {/if}
+
+        <div class="flex items-center justify-between text-[12px] text-white/78 pt-1 relative z-10">
+          <span class="inline-flex items-center gap-1.5 font-semibold">
+            <ShieldCheck class="w-4 h-4 text-[#F5925B]" />
+            Viaje monitoreado 24/7
+          </span>
+          <span class="font-bold text-white">TodoDelivery</span>
+        </div>
       </div>
 
       <!-- Detalle Completo del Pedido (Paquete, Direcciones, Metadata, Tarifa) -->
       <div class="bg-white rounded-[32px] border border-[#DED8D0] shadow-[0_14px_40px_rgba(17,19,23,0.06)] p-6 space-y-5">
-        <div class="flex items-start gap-3">
-          <span class="w-11 h-11 rounded-2xl bg-[#FDF2EA] border border-[#EBB897] flex items-center justify-center text-xl shrink-0" aria-hidden="true">
-            {emojiPaquete(pedido.tipo_paquete)}
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="text-[15px] font-extrabold text-[#111317] break-words">
-              {pedido.inform_pedido || 'Envío'}
-            </p>
-            <p class="text-[12.5px] font-medium text-[#554F49] mt-0.5">
-              {[textoPaquete(pedido.tipo_paquete), formatearFechaPedido(pedido.fecha_pedido)]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          </div>
-          <div class="text-right shrink-0">
-            <p class="text-[20px] font-extrabold text-[#111317] tabular-nums">
-              {formatearPesos(pedido.coste_pedido)}
-            </p>
-            {#if Number(pedido.recargo_vehiculo) > 0}
-              <p class="text-[11px] font-semibold text-[#5E5851]">
-                Incluye +{formatearPesos(Number(pedido.recargo_vehiculo))} {pedido.vehiculo_asignado || 'vehículo'}
-              </p>
-            {/if}
-            <p class="text-[11px] font-bold text-[#5E5851]">Monto total</p>
-          </div>
-        </div>
+        <div class="space-y-3">
+          <h3 class="text-[15px] font-extrabold text-[#111317]">Detalle del recorrido</h3>
 
-        <!-- Recorrido Retiro → Entrega -->
-        <div class="rounded-[20px] bg-[#F7F4F0] border border-[#DCD5CC] p-4 space-y-3">
-          <div class="flex items-start gap-3">
-            <span class="w-6 h-6 rounded-full bg-[#FFC800] border-2 border-white shadow flex items-center justify-center text-[11px] shrink-0 mt-0.5">
-              🏪
-            </span>
-            <div class="min-w-0 flex-1">
-              <p class="text-[10.5px] font-extrabold uppercase tracking-wider text-[#B45309]">
-                Retiro
-              </p>
-              <p class="text-[13.5px] font-bold text-[#111317] break-words">
-                {direccionOrg}
-              </p>
+          <!-- Recorrido Origen → Destino -->
+          <div class="rounded-[20px] bg-[#F7F4F0] border border-[#DCD5CC] p-4 flex items-center gap-3.5">
+            <div class="flex flex-col items-center gap-1 shrink-0" aria-hidden="true">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#111317]"></span>
+              <span class="w-0.5 h-7 bg-gradient-to-b from-[#111317]/45 to-[#CC4F1C] rounded-full"></span>
+              <span class="w-2.5 h-2.5 rounded-full border-2 border-[#CC4F1C] bg-white"></span>
+            </div>
+            <div class="space-y-2.5 min-w-0 flex-1">
+              <div>
+                <p class="text-[10.5px] font-bold uppercase tracking-wider text-[#554F49]">Origen</p>
+                <p class="text-[13.5px] font-bold text-[#111317] break-words">{direccionOrg}</p>
+              </div>
+              <div class="h-px bg-[#DDD6CD]"></div>
+              <div>
+                <p class="text-[10.5px] font-bold uppercase tracking-wider text-[#554F49]">Destino</p>
+                <p class="text-[13.5px] font-bold text-[#111317] break-words">{direccionDest}</p>
+              </div>
             </div>
           </div>
 
-          <div class="h-px bg-[#DDD6CD]"></div>
-
-          <div class="flex items-start gap-3">
-            <span class="w-6 h-6 rounded-full bg-[#00E58F] border-2 border-white shadow flex items-center justify-center text-[11px] shrink-0 mt-0.5">
-              🏠
-            </span>
+          <!-- Descripción y paquete -->
+          <div class="rounded-[18px] bg-[#FDF5F0] border border-[#E5CEBF] p-3.5 flex items-start gap-2.5">
+            <Package class="w-4 h-4 text-[#B33F11] shrink-0 mt-0.5" />
             <div class="min-w-0 flex-1">
-              <p class="text-[10.5px] font-extrabold uppercase tracking-wider text-[#047857]">
-                Entrega
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#9A330B]">
+                {[textoPaquete(pedido.tipo_paquete), formatearFechaPedido(pedido.fecha_pedido)]
+                  .filter(Boolean)
+                  .join(' · ') || 'Detalle del envío'}
               </p>
-              <p class="text-[13.5px] font-bold text-[#111317] break-words">
-                {direccionDest}
+              <p class="text-[13px] font-medium text-[#3D332D] mt-0.5 break-words">
+                {pedido.inform_pedido || 'Envío estándar'}
               </p>
             </div>
           </div>
@@ -1302,6 +1335,28 @@
             </div>
           {/each}
         </dl>
+
+        <!-- Pie de Tarifa acordada -->
+        <div class="pt-4 border-t border-[#EAE4DC] flex items-center justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#554F49]">
+              Tarifa acordada
+            </p>
+            <p class="text-[26px] font-extrabold text-[#111317] tabular-nums leading-tight">
+              {formatearPesos(pedido.coste_pedido)}
+            </p>
+            {#if Number(pedido.recargo_vehiculo) > 0}
+              <p class="text-[11px] font-semibold text-[#5E5851]">
+                Incluye +{formatearPesos(Number(pedido.recargo_vehiculo))} {pedido.vehiculo_asignado || 'vehículo'}
+              </p>
+            {/if}
+          </div>
+          {#if distKm > 0}
+            <span class="text-[12px] font-bold text-[#4B4640] bg-[#F7F4F0] border border-[#DCD5CC] px-3 py-1.5 rounded-full tabular-nums">
+              {distKm.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km
+            </span>
+          {/if}
+        </div>
       </div>
     </div>
   </div>
@@ -1394,9 +1449,10 @@
               showModalCobro = false;
               irAlChat();
             }}
-            class="h-11 rounded-full bg-[#F7F4F0] border border-[#DCD5CC] text-[#111317] font-bold text-[13px] cursor-pointer"
+            class="h-11 rounded-full bg-[#F7F4F0] border border-[#DCD5CC] text-[#111317] font-bold text-[13px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            💬 Chat
+            <MessageSquareText class="w-4 h-4 text-[#CC4F1C]" />
+            Chat
           </button>
           <button
             type="button"

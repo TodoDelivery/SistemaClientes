@@ -3,14 +3,18 @@
   import {
     ArrowLeft,
     Bell,
+    Briefcase,
     Check,
+    CheckCircle2,
     Copy,
     Edit3,
     Flag,
+    Home,
     LocateFixed,
     LogOut,
     MapPin,
     MessageCircle,
+    Phone,
     Plus,
     Search,
     Send,
@@ -32,7 +36,6 @@
     TIPOS_FAVORITA,
     actualizarDatosCliente,
     cerrarSesionCliente,
-    emojiFavorita,
     formatearPesos,
     iniciales,
     modificarFavoritas,
@@ -603,8 +606,9 @@
       </div>
 
       {#if telefonoPendiente(cliente.telefono_cliente)}
-        <div class="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] px-4 py-3 text-[12.5px] font-semibold text-[#92400E]">
-          📞 Cargá tu teléfono abajo para que el cadete pueda llamarte si lo necesita al entregar.
+        <div class="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] px-4 py-3 flex items-center gap-2.5 text-[12.5px] font-semibold text-[#92400E]">
+          <Phone class="w-4 h-4 text-[#D97706] shrink-0" />
+          <span>Cargá tu teléfono abajo para que el cadete pueda llamarte si lo necesita al entregar.</span>
         </div>
       {/if}
 
@@ -826,8 +830,10 @@
         <div class="rounded-2xl bg-[#FAF8F5] border border-[#EAE4DC] py-8 px-4 text-center space-y-1.5">
           <Star class="w-6 h-6 text-[#CC4F1C] mx-auto" />
           <p class="text-[14px] font-extrabold text-[#111317]">Todavía no guardaste ubicaciones</p>
-          <p class="text-[12.5px] font-medium text-[#5E5851]">
-            Agregá tu casa o tu trabajo acá, o guardalas con la estrella ⭐ al pedir un envío.
+          <p class="text-[12.5px] font-medium text-[#5E5851] inline-flex items-center justify-center gap-1 flex-wrap">
+            <span>Agregá tu casa o tu trabajo acá, o guardalas con la estrella</span>
+            <Star class="w-3.5 h-3.5 text-[#CC4F1C] inline" />
+            <span>al pedir un envío.</span>
           </p>
         </div>
       {:else}
@@ -835,8 +841,14 @@
           {#each cliente.favoritas as fav (fav.id)}
             <div class="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
-                <span class="w-11 h-11 rounded-2xl bg-[#FDF5F0] border border-[#EBB897] flex items-center justify-center text-xl shrink-0">
-                  {emojiFavorita(fav.tipo)}
+                <span class="w-11 h-11 rounded-2xl bg-[#FDF5F0] border border-[#EBB897] text-[#B33F11] flex items-center justify-center shrink-0">
+                  {#if fav.tipo === 'casa'}
+                    <Home class="w-5 h-5" />
+                  {:else if fav.tipo === 'trabajo'}
+                    <Briefcase class="w-5 h-5" />
+                  {:else}
+                    <MapPin class="w-5 h-5" />
+                  {/if}
                 </span>
                 <div class="min-w-0">
                   <p class="text-[14px] font-extrabold text-[#111317] truncate">{fav.nombre}</p>
@@ -914,8 +926,10 @@
             Cargando tus reclamos…
           </p>
         {:else if reclamosList.length === 0}
-          <div class="rounded-2xl bg-[#FAF8F5] border border-[#EAE4DC] py-8 px-4 text-center space-y-1">
-            <p class="text-2xl" aria-hidden="true">🙌</p>
+          <div class="rounded-2xl bg-[#FAF8F5] border border-[#EAE4DC] py-8 px-4 text-center space-y-1.5">
+            <div class="w-11 h-11 rounded-2xl bg-[#FDF2EA] border border-[#EBB897] text-[#CC4F1C] flex items-center justify-center mx-auto">
+              <CheckCircle2 class="w-5 h-5" />
+            </div>
             <p class="text-[14px] font-extrabold text-[#111317]">No tenés reclamos</p>
             <p class="text-[12.5px] font-medium text-[#5E5851]">
               Si algo sale mal con un envío o con tu cuenta, escribinos y la central te responde acá.
@@ -1044,8 +1058,9 @@
           </div>
 
           {#if r.estado === 'resuelto'}
-            <p class="px-3.5 py-2.5 rounded-xl bg-[#ECFDF3] border border-[#BBF7D0] text-[#166534] text-[12.5px] font-semibold">
-              ✅ La central dio este reclamo por resuelto. Si escribís abajo, se vuelve a abrir.
+            <p class="px-3.5 py-2.5 rounded-xl bg-[#ECFDF3] border border-[#BBF7D0] text-[#166534] text-[12.5px] font-semibold flex items-center gap-2">
+              <CheckCircle2 class="w-4 h-4 shrink-0 text-[#16A34A]" />
+              <span>La central dio este reclamo por resuelto. Si escribís abajo, se vuelve a abrir.</span>
             </p>
           {/if}
 
@@ -1115,7 +1130,13 @@
                 : 'bg-[#F7F4F0] border-[#DCD5CC] text-[#4B4640]'
             }`}
           >
-            <span>{t.emoji}</span>
+            {#if clave === 'casa'}
+              <Home class="w-3.5 h-3.5 shrink-0" />
+            {:else if clave === 'trabajo'}
+              <Briefcase class="w-3.5 h-3.5 shrink-0" />
+            {:else}
+              <MapPin class="w-3.5 h-3.5 shrink-0" />
+            {/if}
             <span>{t.texto}</span>
           </button>
         {/each}
@@ -1223,20 +1244,22 @@
         singlePoint={favCoords}
         heightClass="h-[230px]"
         hintText={favCoords
-          ? 'Tocá otro punto o arrastrá el pin ⭐ para ajustar'
+          ? 'Tocá otro punto o arrastrá el pin para ajustar'
           : 'Tocá el mapa para marcar la ubicación favorita'}
         onPickPoint={(_p, coords) => fijarPuntoNuevaFav(coords, null, false)}
       />
 
-      <p class="text-[12.5px] font-semibold text-[#3D3833]">
+      <p class="text-[12.5px] font-semibold text-[#3D3833] flex items-center gap-1.5">
         {#if !favCoords}
-          Todavía no marcaste ningún punto.
+          <span>Todavía no marcaste ningún punto.</span>
         {:else if favDirCargando}
-          Buscando la dirección…
+          <span>Buscando la dirección…</span>
         {:else if favDireccion}
-          📍 {[favDireccion.titulo, favDireccion.zona].filter(Boolean).join(', ')}
+          <MapPin class="w-4 h-4 text-[#CC4F1C] shrink-0" />
+          <span>{[favDireccion.titulo, favDireccion.zona].filter(Boolean).join(', ')}</span>
         {:else}
-          📍 Punto en el mapa ({favCoords.lat.toFixed(4)}, {favCoords.lng.toFixed(4)})
+          <MapPin class="w-4 h-4 text-[#CC4F1C] shrink-0" />
+          <span>Punto en el mapa ({favCoords.lat.toFixed(4)}, {favCoords.lng.toFixed(4)})</span>
         {/if}
       </p>
 
@@ -1292,7 +1315,13 @@
                 : 'bg-[#F7F4F0] border-[#DCD5CC] text-[#4B4640]'
             }`}
           >
-            <span>{t.emoji}</span>
+            {#if clave === 'casa'}
+              <Home class="w-3.5 h-3.5 shrink-0" />
+            {:else if clave === 'trabajo'}
+              <Briefcase class="w-3.5 h-3.5 shrink-0" />
+            {:else}
+              <MapPin class="w-3.5 h-3.5 shrink-0" />
+            {/if}
             <span>{t.texto}</span>
           </button>
         {/each}

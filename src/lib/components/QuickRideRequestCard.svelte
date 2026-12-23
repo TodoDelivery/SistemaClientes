@@ -4,7 +4,9 @@
     ArrowRight,
     ArrowUpDown,
     Bike,
+    Briefcase,
     Car,
+    Home,
     LocateFixed,
     Map as MapIcon,
     MessageSquareText,
@@ -30,7 +32,6 @@
   import {
     MAX_FAVORITAS,
     TIPOS_FAVORITA,
-    emojiFavorita,
     estadoUI,
     formatearPesos,
     modificarFavoritas,
@@ -596,10 +597,10 @@
     activePoint === 'origen'
       ? origin
         ? 'Tocá el mapa o arrastrá el pin amarillo para mover el retiro'
-        : 'Tocá el mapa para ubicar el retiro (🏪)'
+        : 'Tocá el mapa para ubicar el retiro'
       : destination
         ? 'Tocá el mapa o arrastrá el pin verde para mover la entrega'
-        : 'Tocá el mapa para ubicar la entrega (🏠)'
+        : 'Tocá el mapa para ubicar la entrega'
   );
 </script>
 
@@ -759,15 +760,15 @@
   {:else}
   <div transition:slide={{ duration: 320 }}>
     <!-- Top Header Strip -->
-    <div class="px-5 sm:px-6 pt-6 pb-4 flex items-center justify-between gap-3 border-b border-[#ECE6DF]">
+    <div class="px-6 pt-6 pb-4 flex items-center justify-between gap-3 border-b border-[#ECE6DF]">
       <div class="flex items-center gap-3">
         <LogoTD class="w-10 h-10 rounded-[14px]" />
         <div>
           <span class="block text-[10.5px] font-bold uppercase tracking-[0.15em] text-[#9A330B]">
-            PEDIR UN ENVÍO · PICO TRUNCADO
+            PEDIDO RÁPIDO · PICO TRUNCADO
           </span>
           <h2 class="text-[20px] sm:text-[22px] font-extrabold tracking-tight text-[#111317] leading-tight">
-            ¿Qué llevamos hoy?
+            ¿A dónde vamos hoy?
           </h2>
         </div>
       </div>
@@ -784,7 +785,7 @@
       {/if}
     </div>
 
-    <div class="p-5 sm:p-6 space-y-5">
+    <div class="p-6 space-y-5">
       <!-- 1. BUSCADOR DE DIRECCIONES REAL (pico_truncado.json + Nominatim) -->
       <div class="relative">
         <div
@@ -876,7 +877,13 @@
                 onclick={() => usarFavorita(fav)}
                 class="shrink-0 max-w-[190px] h-9 px-3.5 rounded-full bg-[#F7F4F0] border border-[#DCD5CC] hover:border-[#CC4F1C] hover:bg-[#FDF2EA] text-[12.5px] font-bold text-[#111317] flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <span aria-hidden="true">{emojiFavorita(fav.tipo)}</span>
+                {#if fav.tipo === 'casa'}
+                  <Home class="w-3.5 h-3.5 text-[#CC4F1C] shrink-0" />
+                {:else if fav.tipo === 'trabajo'}
+                  <Briefcase class="w-3.5 h-3.5 text-[#CC4F1C] shrink-0" />
+                {:else}
+                  <MapPin class="w-3.5 h-3.5 text-[#CC4F1C] shrink-0" />
+                {/if}
                 <span class="truncate">{fav.nombre}</span>
               </button>
             {/each}
@@ -884,29 +891,32 @@
         </div>
       {/if}
 
-      <!-- 2. SELECTORES DE RETIRO (🏪) Y ENTREGA (🏠) CON GPS Y FAVORITA -->
-      <div class="bg-[#F7F4F0] rounded-[24px] p-3.5 border border-[#DCD5CC]">
-        <div class="flex items-center gap-2.5">
-          <div class="flex-1 min-w-0 space-y-2">
+      <!-- 2. SELECTORES DE RETIRO Y ENTREGA CON INDICADOR VERTICAL, GPS Y FAVORITA -->
+      <div class="bg-[#F7F4F0] rounded-[24px] p-4 border border-[#DCD5CC]">
+        <div class="flex items-center gap-3.5">
+          <div class="flex flex-col items-center gap-1 py-1 shrink-0" aria-hidden="true">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#111317]"></span>
+            <span class="w-0.5 h-10 bg-gradient-to-b from-[#111317]/45 to-[#CC4F1C] rounded-full"></span>
+            <span class="w-2.5 h-2.5 rounded-full border-2 border-[#CC4F1C] bg-white"></span>
+          </div>
+
+          <div class="flex-1 min-w-0 space-y-3">
             <!-- Fila Retiro -->
             <div class="flex items-center gap-1.5">
               <button
                 type="button"
                 onclick={() => (activePoint = 'origen')}
-                class={`flex-1 min-w-0 flex items-center gap-3 p-2.5 rounded-2xl text-left transition-all cursor-pointer ${
+                class={`flex-1 min-w-0 flex items-center gap-3 px-2.5 py-1.5 rounded-2xl text-left transition-all cursor-pointer ${
                   activePoint === 'origen'
-                    ? 'bg-white ring-2 ring-[#FFC800] shadow-2xs'
+                    ? 'bg-white ring-1 ring-[#CC4F1C]/40 shadow-2xs'
                     : 'hover:bg-white/60'
                 }`}
               >
-                <span class="w-9 h-9 rounded-full bg-[#FFC800] border-2 border-white shadow text-base flex items-center justify-center shrink-0" aria-hidden="true">
-                  🏪
-                </span>
                 <span class="min-w-0 flex-1">
-                  <span class="block text-[10.5px] font-extrabold uppercase tracking-wider text-[#B45309]">
+                  <span class="block text-[10.5px] font-bold uppercase tracking-wider text-[#554F49]">
                     Punto de retiro
                   </span>
-                  <span class={`block text-[14px] font-bold truncate ${origin ? 'text-[#111317]' : 'text-[#5E5851]'}`}>
+                  <span class={`block text-[14.5px] font-semibold truncate mt-0.5 ${origin ? 'text-[#111317]' : 'text-[#5E5851]'}`}>
                     {textoOrigen.titulo}
                   </span>
                   <span class="block text-[11.5px] font-medium text-[#5E5851] truncate">
@@ -938,27 +948,24 @@
               </button>
             </div>
 
-            <div class="h-px bg-[#DDD6CD] mx-2"></div>
+            <div class="h-px bg-[#DDD6CD]"></div>
 
             <!-- Fila Entrega -->
             <div class="flex items-center gap-1.5">
               <button
                 type="button"
                 onclick={() => (activePoint = 'destino')}
-                class={`flex-1 min-w-0 flex items-center gap-3 p-2.5 rounded-2xl text-left transition-all cursor-pointer ${
+                class={`flex-1 min-w-0 flex items-center gap-3 px-2.5 py-1.5 rounded-2xl text-left transition-all cursor-pointer ${
                   activePoint === 'destino'
-                    ? 'bg-white ring-2 ring-[#00C27A] shadow-2xs'
+                    ? 'bg-white ring-1 ring-[#CC4F1C]/40 shadow-2xs'
                     : 'hover:bg-white/60'
                 }`}
               >
-                <span class="w-9 h-9 rounded-full bg-[#00E58F] border-2 border-white shadow text-base flex items-center justify-center shrink-0" aria-hidden="true">
-                  🏠
-                </span>
                 <span class="min-w-0 flex-1">
-                  <span class="block text-[10.5px] font-extrabold uppercase tracking-wider text-[#047857]">
+                  <span class="block text-[10.5px] font-bold uppercase tracking-wider text-[#554F49]">
                     Destino de entrega
                   </span>
-                  <span class={`block text-[14px] font-bold truncate ${destination ? 'text-[#111317]' : 'text-[#5E5851]'}`}>
+                  <span class={`block text-[14.5px] font-semibold truncate mt-0.5 ${destination ? 'text-[#111317]' : 'text-[#5E5851]'}`}>
                     {textoDestino.titulo}
                   </span>
                   <span class="block text-[11.5px] font-medium text-[#5E5851] truncate">
@@ -996,7 +1003,7 @@
             disabled={!origin && !destination}
             onclick={swapLocations}
             title="Invertir retiro y entrega"
-            class="w-9 h-9 rounded-full bg-white border border-[#D4CCC2] flex items-center justify-center text-[#111317] hover:bg-[#CC4F1C] hover:border-[#CC4F1C] hover:text-white transition-colors shrink-0 disabled:opacity-40 cursor-pointer shadow-2xs"
+            class="w-9 h-9 rounded-full bg-white border border-[#D4CCC2] flex items-center justify-center text-[#111317] hover:bg-[#CC4F1C] hover:border-[#CC4F1C] hover:text-white transition-colors shrink-0 disabled:opacity-45 cursor-pointer shadow-2xs"
           >
             <ArrowUpDown class="w-4 h-4" />
           </button>
@@ -1086,7 +1093,7 @@
               type="button"
               {disabled}
               onclick={() => !disabled && onChangeVehicleType(option.id)}
-              class={`group relative rounded-[20px] p-3.5 text-left transition-all border flex flex-col justify-between min-h-[116px] ${
+              class={`group relative rounded-[20px] p-3.5 text-left transition-all border flex flex-col justify-between min-h-[114px] ${
                 disabled
                   ? 'bg-[#F4F1EC] border-[#E5DFD7] opacity-55 cursor-not-allowed'
                   : active
@@ -1094,12 +1101,14 @@
                     : 'bg-white border-[#DDD6CD] hover:border-[#CC4F1C]/60 hover:bg-[#FCF9F6] cursor-pointer'
               }`}
             >
-              <div class="flex items-center justify-between gap-1.5 mb-2">
+              <div class="flex items-center justify-between gap-2 mb-2.5">
                 <div
                   class={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
                     active && !disabled
                       ? 'bg-[#111317] text-[#F5925B]'
-                      : 'bg-[#F4F0EB] text-[#111317]'
+                      : disabled
+                        ? 'bg-[#F4F0EB] text-[#111317]'
+                        : 'bg-[#F4F0EB] text-[#111317] group-hover:bg-[#FDF2EA] group-hover:text-[#9A330B]'
                   }`}
                 >
                   {#if option.id === 'cercano'}
@@ -1127,7 +1136,7 @@
                 </div>
 
                 <span
-                  class={`text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                  class={`text-[10.5px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
                     disabled
                       ? 'bg-[#E5DFD7] text-[#5E5851]'
                       : active
@@ -1170,22 +1179,27 @@
       </div>
 
       <!-- 4. DESCRIPCIÓN DEL PEDIDO (lo único que se pide: va a inform_pedido) -->
-      <div class="space-y-3">
-        <div>
-          <label for="delivery-notes" class="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-[#111317] mb-1.5">
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label
+            for="delivery-notes"
+            class="inline-flex items-center gap-1.5 text-[14px] font-bold text-[#111317]"
+          >
             <MessageSquareText class="w-4 h-4 text-[#B33F11]" />
-            Descripción del pedido
-            <span class="ml-1 text-[11px] font-semibold uppercase tracking-wider text-[#5E5851]">Opcional</span>
+            Indicaciones para el conductor / delivery
           </label>
-          <textarea
-            id="delivery-notes"
-            rows="3"
-            maxlength="300"
-            bind:value={informPedido}
-            placeholder="Qué llevamos y cualquier indicación. Ej: Pedido #42 de Rotisería El Sur · Casa portón negro, tocar timbre"
-            class="w-full rounded-[20px] bg-[#F7F4F0] border border-[#DCD5CC] px-4 py-3 text-[13.5px] font-medium text-[#111317] placeholder:text-[#666058] focus:outline-none focus:border-[#CC4F1C] focus:bg-white transition-all resize-none"
-          ></textarea>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5E5851]">
+            Opcional
+          </span>
         </div>
+        <textarea
+          id="delivery-notes"
+          rows="2"
+          maxlength="300"
+          bind:value={informPedido}
+          placeholder="Qué llevamos y cualquier indicación. Ej: Pedido #42 de Rotisería El Sur · Casa portón negro, tocar timbre"
+          class="w-full rounded-[20px] bg-[#F7F4F0] border border-[#DCD5CC] px-4 py-3 text-[13.5px] font-medium text-[#111317] placeholder:text-[#666058] focus:outline-none focus:border-[#CC4F1C] focus:bg-white focus:ring-2 focus:ring-[#CC4F1C]/15 transition-all resize-none"
+        ></textarea>
       </div>
 
       <!-- 5. MONTO FINAL Y BOTÓN REALIZAR PEDIDO -->
@@ -1224,7 +1238,7 @@
             onclick={(e) => void handleSubmitOrder(e)}
             class="px-8 py-3.5 rounded-full bg-gradient-to-r from-[#CC4F1C] to-[#B33F11] text-white text-[14.5px] font-bold shadow-[0_10px_24px_rgba(179,63,17,0.28)] hover:from-[#B33F11] hover:to-[#9A330B] hover:scale-[1.02] active:scale-[0.97] transition-all cursor-pointer disabled:bg-none disabled:bg-[#E4DFD8] disabled:text-[#5E5851] disabled:shadow-none disabled:hover:scale-100 disabled:cursor-not-allowed"
           >
-            {creandoPedido ? 'Creando pedido...' : 'Realizar pedido'}
+            {creandoPedido ? 'Creando pedido...' : 'Pedir Ahora'}
           </button>
         </div>
       </div>
@@ -1279,7 +1293,13 @@
                 : 'bg-[#F7F4F0] border-[#DCD5CC] text-[#4B4640]'
             }`}
           >
-            <span>{t.emoji}</span>
+            {#if clave === 'casa'}
+              <Home class="w-3.5 h-3.5 shrink-0" />
+            {:else if clave === 'trabajo'}
+              <Briefcase class="w-3.5 h-3.5 shrink-0" />
+            {:else}
+              <MapPin class="w-3.5 h-3.5 shrink-0" />
+            {/if}
             <span>{t.texto}</span>
           </button>
         {/each}

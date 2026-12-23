@@ -63,6 +63,8 @@
   let cadetesMap = $state<Record<number, CadeteInfo>>({});
 
   const pedidosEnCurso = $derived(orders.filter(esPedidoEnCurso));
+  const latestNine = $derived(orders.slice(0, 9));
+  const emptySlots = $derived(Math.max(0, 9 - latestNine.length));
 
   const resumen = $derived.by(() => {
     let enCurso = 0, entregados = 0, cancelados = 0;
@@ -256,67 +258,249 @@
   function toggleRow(idPedido: number) {
     expandedOrderId = expandedOrderId === idPedido ? null : idPedido;
   }
+
+  function scrollToAllOrders() {
+    listSectionEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function inspectOrderFromTruck(idPedido: number) {
+    statusFilter = 'todos';
+    busqueda = '';
+    expandedOrderId = idPedido;
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`order-row-${idPedido}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        scrollToAllOrders();
+      }
+    });
+  }
 </script>
 
-<div class={`${mobilePreview ? 'w-full' : 'max-w-[940px] mx-auto'} space-y-4`}>
-  <!-- ENCABEZADO -->
-  <header class="rounded-[28px] bg-white border border-[#DED8D0] shadow-[0_12px_34px_rgba(17,19,23,0.05)] p-5 sm:p-6">
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3.5 min-w-0">
-        <div class="w-11 h-11 rounded-[15px] bg-[#111317] flex items-center justify-center shrink-0">
-          <ClipboardList class="w-5 h-5 text-[#F5925B]" />
+<div class={mobilePreview ? 'w-full' : 'max-w-[920px] mx-auto'}>
+  <div class="rounded-[32px] overflow-hidden border border-[#D8D1C8] bg-[#111317]">
+    <!-- =====================================================================
+         1. DARK HERO HEADER + MINIMALIST STYLIZED TRUCK (Pure SVG + CSS)
+         ===================================================================== -->
+    <section class="relative bg-[#111317] text-white px-5 sm:px-8 pt-7 pb-12 overflow-hidden">
+      <!-- Lightweight geometric orange ribbon accent (no blur filters) -->
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 320 140"
+        class="pointer-events-none absolute top-0 right-0 w-[220px] sm:w-[300px] h-auto opacity-95"
+      >
+        <path d="M120 0 L320 0 L320 118 C255 68 195 28 120 0 Z" fill="#CC4F1C" fill-opacity="0.2" />
+        <path d="M175 0 L320 0 L320 72 C275 40 230 18 175 0 Z" fill="#CC4F1C" />
+      </svg>
+
+      <!-- Header Title Row -->
+      <div class="relative z-10 flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-11 h-11 rounded-[15px] bg-[#1C2027] border border-[#F5925B]/35 flex items-center justify-center shrink-0">
+            <ClipboardList class="w-5 h-5 text-[#F5925B]" />
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-[24px] sm:text-[28px] font-extrabold tracking-tight leading-none">
+              Mis <span class="text-[#F5925B]">Pedidos</span>
+            </h1>
+            <p class="text-[12.5px] font-medium text-white/75 mt-1">
+              {orders.length === 1 ? '1 envío registrado' : `${orders.length} envíos registrados`} · Pico Truncado
+            </p>
+          </div>
         </div>
-        <div class="min-w-0">
-          <h1 class="text-[22px] sm:text-[24px] font-extrabold tracking-tight text-[#111317] leading-none">
-            Mis pedidos
-          </h1>
-          <p class="text-[12.5px] font-medium text-[#5E5851] mt-1">
-            {orders.length === 1 ? '1 envío registrado' : `${orders.length} envíos registrados`} · Pico Truncado
-          </p>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={loading}
+            onclick={() => void onRefresh()}
+            title="Actualizar pedidos"
+            aria-label="Actualizar pedidos"
+            class="w-10 h-10 rounded-full bg-[#1C2027] border border-white/15 hover:border-[#F5925B] text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw class={`w-4 h-4 ${loading ? 'animate-spin text-[#F5925B]' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onclick={onGoNewOrder}
+            class="inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-[#CC4F1C] hover:bg-[#B33F11] text-white text-[13px] font-bold transition-colors cursor-pointer shadow-[0_8px_20px_rgba(204,79,28,0.25)]"
+          >
+            + Pedir envío
+          </button>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          disabled={loading}
-          onclick={() => void onRefresh()}
-          title="Actualizar pedidos"
-          aria-label="Actualizar pedidos"
-          class="w-10 h-10 rounded-full bg-[#F7F4F0] border border-[#DCD5CC] hover:border-[#CC4F1C] text-[#111317] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-        >
-          <RefreshCw class={`w-4 h-4 ${loading ? 'animate-spin text-[#CC4F1C]' : ''}`} />
-        </button>
-        <button
-          type="button"
-          onclick={onGoNewOrder}
-          class="inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-[#CC4F1C] hover:bg-[#B33F11] text-white text-[13px] font-bold transition-colors cursor-pointer shadow-[0_8px_20px_rgba(204,79,28,0.25)]"
-        >
-          + Pedir envío
-        </button>
-      </div>
-    </div>
+      <!-- STYLIZED MINIMALIST TRUCK SILHOUETTE -->
+      <div class="relative z-10">
+        <div class="flex items-end gap-1.5 sm:gap-2.5">
+          <!-- Truck Cab -->
+          <div class={`${mobilePreview ? 'w-[74px]' : 'w-[78px] sm:w-[138px]'} shrink-0 flex flex-col justify-end`}>
+            <svg
+              viewBox="0 0 140 138"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              class="w-full h-auto block"
+              aria-hidden="true"
+            >
+              <path
+                d="M134 18 H68 C48 18 35 28 28 45 L14 78 C11 84 10 90 10 97 V112 C10 116 13 119 17 119 H134 V18 Z"
+                fill="#1D2129"
+                stroke="#323845"
+                stroke-width="2"
+              />
+              <path
+                d="M66 28 H94 V61 H33 L42 42 C46 33 55 28 66 28 Z"
+                fill="#0D1014"
+                stroke="#3C4454"
+                stroke-width="1.5"
+              />
+              <path
+                d="M10 80 L48 68 H134 V100 H10 V80 Z"
+                fill="#FFFFFF"
+                fill-opacity="0.96"
+              />
+              <path
+                d="M42 96 C62 84 86 78 134 78 V88 C94 88 68 94 48 106 L42 96 Z"
+                fill="#CC4F1C"
+              />
+              <rect x="11" y="96" width="14" height="6" rx="3" fill="#F5925B" />
+              <rect x="8" y="106" width="126" height="12" rx="4" fill="#15181F" stroke="#2D3340" stroke-width="1.5" />
+              <text
+                x="92"
+                y="75"
+                fill="#111317"
+                font-size="11"
+                font-weight="800"
+                font-family="Plus Jakarta Sans, sans-serif"
+              >
+                TD
+              </text>
+              <circle cx="72" cy="118" r="19" fill="#0C0E12" stroke="#2D3340" stroke-width="2.5" />
+              <circle cx="72" cy="118" r="10" fill="#232833" stroke="#525B6B" stroke-width="1.5" />
+              <circle cx="72" cy="118" r="3.5" fill="#F5925B" />
+            </svg>
+          </div>
 
-    <!-- Indicadores -->
-    <dl class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-      <div class="rounded-2xl bg-[#FDF2EA] border border-[#F2CBB2] px-3.5 py-3">
-        <dt class="text-[10.5px] font-bold uppercase tracking-wider text-[#9A330B]">En curso</dt>
-        <dd class="mt-1 text-[22px] font-extrabold text-[#111317] tabular-nums leading-none">{resumen.enCurso}</dd>
+          <!-- Truck Cargo Box (Clean White Container with 3x3 Grid of Last 9 Orders) -->
+          <div class="flex-1 min-w-0 flex flex-col">
+            <div class="bg-white text-[#111317] rounded-[22px] border-2 border-[#2A2F3A] p-3.5 sm:p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-6 h-6 rounded-lg bg-[#FDF2EA] border border-[#EBB897] flex items-center justify-center shrink-0">
+                    <Package class="w-3.5 h-3.5 text-[#B33F11]" />
+                  </span>
+                  <span class="text-[13px] sm:text-[14px] font-extrabold tracking-tight text-[#111317] truncate">
+                    Tus últimos 9 pedidos
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onclick={scrollToAllOrders}
+                  class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#CC4F1C] hover:bg-[#B33F11] text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                >
+                  <span>Ver todos</span>
+                  <ArrowRight class="w-3 h-3" />
+                </button>
+              </div>
+
+              <!-- 3x3 Grid of Last 9 Orders + Empty Dashed Placeholders -->
+              <div class="grid grid-cols-3 gap-2">
+                {#each latestNine as item (item.id_pedido)}
+                  {@const meta = estadoUI(item)}
+                  {@const isSelected = expandedOrderId === item.id_pedido}
+                  {@const dirDest = textoPuntoPedido(item.latitud_dest, item.longitud_dest)}
+                  <button
+                    type="button"
+                    onclick={() => inspectOrderFromTruck(item.id_pedido)}
+                    title={`#${item.id_pedido} · ${meta.texto} · ${dirDest}`}
+                    class={`relative rounded-[14px] px-2 py-2.5 border text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-1 ${
+                      isSelected
+                        ? 'bg-[#FDF2EA] border-[#CC4F1C]'
+                        : 'bg-[#F7F4F0] border-[#E4DDD4] hover:border-[#CC4F1C]/70 hover:bg-[#FDF8F4]'
+                    }`}
+                  >
+                    <div class="relative w-8 h-8 rounded-xl bg-white border border-[#E4DDD4] flex items-center justify-center">
+                      <Package class="w-4 h-4 text-[#B33F11]" />
+                      <span
+                        class={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white flex items-center justify-center text-white ${meta.dotClass}`}
+                      >
+                        {#if meta.categoriaFiltro === 'entregado'}
+                          <Check class="w-2.5 h-2.5 stroke-[3]" />
+                        {:else if meta.categoriaFiltro === 'cancelado'}
+                          <XCircle class="w-2.5 h-2.5 stroke-[2.5]" />
+                        {:else if item.estado_pedido === 'en_camino_entrega'}
+                          <Truck class="w-2.5 h-2.5 stroke-[2.5]" />
+                        {:else}
+                          <Clock class="w-2.5 h-2.5 stroke-[2.8]" />
+                        {/if}
+                      </span>
+                    </div>
+
+                    <span class="text-[10.5px] font-extrabold text-[#111317] tabular-nums leading-none tracking-tight">
+                      #{item.id_pedido}
+                    </span>
+                    <span
+                      class={`${
+                        mobilePreview ? 'hidden' : 'hidden sm:inline-block'
+                      } text-[9.5px] font-bold text-[#554F49] leading-none truncate max-w-full`}
+                    >
+                      {meta.texto}
+                    </span>
+                  </button>
+                {/each}
+
+                {#each Array.from({ length: emptySlots }) as _, idx (idx)}
+                  <div
+                    aria-hidden="true"
+                    class="rounded-[14px] px-2 py-2.5 border border-dashed border-[#D8D1C8] bg-[#FAF8F5] flex flex-col items-center justify-center gap-1 select-none"
+                  >
+                    <div class="w-8 h-8 rounded-xl border border-dashed border-[#D8D1C8] bg-white/60 flex items-center justify-center">
+                      <Package class="w-3.5 h-3.5 text-[#C5BDB3]" />
+                    </div>
+                    <span class="text-[10px] font-bold text-[#ABA298] leading-none">
+                      Disponible
+                    </span>
+                    <span
+                      class={`${
+                        mobilePreview ? 'hidden' : 'hidden sm:inline-block'
+                      } text-[9px] font-semibold text-[#BDB5AB] leading-none`}
+                    >
+                      Sin pedido
+                    </span>
+                  </div>
+                {/each}
+              </div>
+            </div>
+
+            <!-- Truck Chassis Rail + Rear Dual Wheels -->
+            <div class="flex items-center justify-between px-4 sm:px-8 h-7 relative">
+              <div class="absolute left-0 right-2 top-1 h-2 bg-[#232833] rounded-full"></div>
+              <div class="w-10 h-1.5 bg-[#2F3645] rounded-full relative z-10 mt-1"></div>
+              <div class="flex items-center gap-2 relative z-10 mt-1">
+                <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#0C0E12] border-2 border-[#343B4A] flex items-center justify-center">
+                  <span class="w-3 h-3 rounded-full bg-[#232833] border border-[#F5925B]"></span>
+                </span>
+                <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#0C0E12] border-2 border-[#343B4A] flex items-center justify-center">
+                  <span class="w-3 h-3 rounded-full bg-[#232833] border border-[#F5925B]"></span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-2 h-[2px] w-full bg-gradient-to-r from-transparent via-[#CC4F1C] to-transparent opacity-80"></div>
       </div>
-      <div class="rounded-2xl bg-[#F7F4F0] border border-[#E4DDD4] px-3.5 py-3">
-        <dt class="text-[10.5px] font-bold uppercase tracking-wider text-[#5E5851]">Entregados</dt>
-        <dd class="mt-1 text-[22px] font-extrabold text-[#111317] tabular-nums leading-none">{resumen.entregados}</dd>
-      </div>
-      <div class="rounded-2xl bg-[#F7F4F0] border border-[#E4DDD4] px-3.5 py-3">
-        <dt class="text-[10.5px] font-bold uppercase tracking-wider text-[#5E5851]">Cancelados</dt>
-        <dd class="mt-1 text-[22px] font-extrabold text-[#111317] tabular-nums leading-none">{resumen.cancelados}</dd>
-      </div>
-      <div class="rounded-2xl bg-[#111317] px-3.5 py-3">
-        <dt class="text-[10.5px] font-bold uppercase tracking-wider text-white/60">Gastado este mes</dt>
-        <dd class="mt-1 text-[20px] font-extrabold text-white tabular-nums leading-none">{formatearPesos(gastoDelMes)}</dd>
-      </div>
-    </dl>
-  </header>
+    </section>
+
+    <!-- =====================================================================
+         2. LOWER LIGHT SHEET WITH ROUNDED TOP CORNERS (FULL ORDERS LIST)
+         ===================================================================== -->
+    <section
+      bind:this={listSectionEl}
+      class="-mt-5 relative z-20 rounded-t-[30px] bg-[#FAF8F5] px-4 sm:px-7 pt-6 pb-7 space-y-5"
+    >
 
   <!-- PEDIDOS EN CURSO -->
   {#if pedidosEnCurso.length > 0}
@@ -364,36 +548,17 @@
   {/if}
 
   <!-- HISTORIAL -->
-  <section
-    bind:this={listSectionEl}
-    class="rounded-[28px] bg-white border border-[#DED8D0] shadow-[0_12px_34px_rgba(17,19,23,0.05)] overflow-hidden"
-  >
-    <div class="p-4 sm:p-5 border-b border-[#EFEAE4] space-y-3">
-      <div class="flex flex-wrap items-end justify-between gap-2">
+  <div class="space-y-4">
+    <div class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-[16px] font-extrabold text-[#111317] tracking-tight">Historial</h2>
-          <p class="text-[12px] font-medium text-[#5E5851]">
-            {filteredOrders.length === orders.length
-              ? `${orders.length} pedidos`
-              : `${filteredOrders.length} de ${orders.length} pedidos`}
+          <h2 class="text-[16px] font-extrabold text-[#111317] tracking-tight">Todos tus envíos</h2>
+          <p class="text-[12px] font-medium text-[#554F49]">
+            Mostrando {filteredOrders.length} de {orders.length} pedidos registrados
           </p>
         </div>
-      </div>
 
-      <div class="flex flex-col sm:flex-row gap-2.5">
-        <div class="flex-1 flex items-center gap-2 h-10 px-3.5 rounded-xl bg-[#F7F4F0] border border-[#DCD5CC] focus-within:border-[#CC4F1C] focus-within:bg-white transition-colors">
-          <Search class="w-4 h-4 text-[#5E5851] shrink-0" />
-          <label for="buscar-pedido" class="sr-only">Buscar pedido</label>
-          <input
-            id="buscar-pedido"
-            type="search"
-            bind:value={busqueda}
-            placeholder="Buscar por número, descripción o dirección"
-            class="flex-1 min-w-0 h-full bg-transparent text-[13px] font-medium text-[#111317] placeholder:text-[#666058] focus:outline-none"
-          />
-        </div>
-
-        <div class="inline-flex p-1 rounded-xl bg-[#F7F4F0] border border-[#E4DDD4] overflow-x-auto sin-scrollbar">
+        <div class="flex flex-wrap items-center gap-1.5">
           {#each [
             { id: 'todos', label: 'Todos' },
             { id: 'en_curso', label: 'En curso' },
@@ -405,14 +570,28 @@
               type="button"
               onclick={() => (statusFilter = filter.id as FiltroHistorial)}
               aria-pressed={active}
-              class={`px-3 h-8 rounded-lg text-[12px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                active ? 'bg-white text-[#111317] shadow-[0_1px_4px_rgba(17,19,23,0.12)]' : 'text-[#5E5851] hover:text-[#111317]'
+              class={`px-3 py-1.5 rounded-full text-[11.5px] font-bold border transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#111317] text-white border-[#111317]'
+                  : 'bg-white text-[#4B4640] border-[#DCD5CC] hover:border-[#CC4F1C]'
               }`}
             >
               {filter.label}
             </button>
           {/each}
         </div>
+      </div>
+
+      <div class="flex items-center gap-2 h-10 px-3.5 rounded-full bg-white border border-[#DCD5CC] focus-within:border-[#CC4F1C] transition-colors">
+        <Search class="w-4 h-4 text-[#5E5851] shrink-0" />
+        <label for="buscar-pedido" class="sr-only">Buscar pedido</label>
+        <input
+          id="buscar-pedido"
+          type="search"
+          bind:value={busqueda}
+          placeholder="Buscar por número, descripción o dirección"
+          class="flex-1 min-w-0 h-full bg-transparent text-[13px] font-medium text-[#111317] placeholder:text-[#666058] focus:outline-none"
+        />
       </div>
     </div>
 
@@ -588,7 +767,30 @@
         </ul>
       {/each}
     {/if}
+    </div>
+
+    <!-- Minimalist Dark Footer Banner -->
+    <div class="mt-6 rounded-[22px] bg-[#111317] text-white px-5 py-4 flex items-center justify-between gap-4 relative overflow-hidden">
+      <div class="flex items-center gap-3.5 relative z-10">
+        <div class="w-10 h-10 rounded-[13px] bg-[#1C2027] border border-[#F5925B]/35 flex items-center justify-center shrink-0">
+          <Package class="w-5 h-5 text-[#F5925B]" />
+        </div>
+        <p class="text-[15px] sm:text-[16px] font-extrabold tracking-tight leading-snug">
+          Seguimos llevando lo que <span class="text-[#F5925B]">necesitás</span>
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onclick={onGoNewOrder}
+        class="relative z-10 shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#CC4F1C] hover:bg-[#B33F11] text-white text-[12px] font-bold transition-colors cursor-pointer"
+      >
+        <span>Pedir envío</span>
+        <ArrowRight class="w-3.5 h-3.5" />
+      </button>
+    </div>
   </section>
+  </div>
 </div>
 
 <!-- Modal para reclamo directo desde cualquier pedido del historial -->

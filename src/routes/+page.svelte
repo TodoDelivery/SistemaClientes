@@ -5,9 +5,12 @@
   import {
     ArrowRight,
     Bell,
+    Briefcase,
     CheckCircle2,
     ClipboardList,
+    Home,
     LayoutGrid,
+    MapPin,
     Phone,
     ShieldCheck,
     Sparkles,
@@ -26,7 +29,6 @@
   } from '$lib/services/supabase';
   import {
     armarClienteSesion,
-    emojiFavorita,
     esPedidoEnCurso,
     formatearPesos,
     obtenerFilaCliente,
@@ -688,7 +690,7 @@
           <div>
             <h1 class="text-[24px] sm:text-[28px] font-extrabold tracking-tight text-[#111317] leading-tight">
               {#if activeTab === 'inicio'}
-                Hola{primerNombre(cliente.nombre_cliente) ? `, ${primerNombre(cliente.nombre_cliente)}` : ''} 👋
+                Hola{primerNombre(cliente.nombre_cliente) ? `, ${primerNombre(cliente.nombre_cliente)}` : ''}
               {:else}
                 Mi Perfil y Cuenta
               {/if}
@@ -773,7 +775,7 @@
             <div
               class={`${
                 mobilePreview ? 'col-span-1' : 'lg:col-span-5'
-              } rounded-[30px] bg-[#111317] text-white p-5 sm:p-6 border border-white/10 shadow-[0_14px_38px_rgba(17,19,23,0.16)] relative overflow-hidden flex flex-col justify-between gap-4`}
+              } rounded-[30px] bg-[#111317] text-white p-5 sm:p-6 border border-white/10 shadow-[0_14px_38px_rgba(17,19,23,0.16)] relative overflow-hidden flex flex-col gap-4`}
             >
               <div class="absolute -right-12 -bottom-12 w-44 h-44 rounded-full bg-[#CC4F1C]/16 blur-2xl pointer-events-none"></div>
 
@@ -801,14 +803,20 @@
                       <button
                         type="button"
                         onclick={() => usarFavoritaRapidaDesdeInicio(fav)}
-                        class="w-full py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 text-left group cursor-pointer"
+                        class="w-full py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-4 text-left group cursor-pointer"
                       >
                         <div class="flex items-center gap-3 min-w-0">
-                          <span class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-base shrink-0">
-                            {emojiFavorita(fav.tipo)}
+                          <span class="w-9 h-9 rounded-xl bg-white/10 text-[#F5925B] flex items-center justify-center shrink-0">
+                            {#if fav.tipo === 'casa'}
+                              <Home class="w-4 h-4" />
+                            {:else if fav.tipo === 'trabajo'}
+                              <Briefcase class="w-4 h-4" />
+                            {:else}
+                              <MapPin class="w-4 h-4" />
+                            {/if}
                           </span>
                           <div class="min-w-0">
-                            <p class="text-[14.5px] font-bold text-white group-hover:text-[#FBB086] transition-colors truncate">
+                            <p class="text-[15px] font-bold text-white group-hover:text-[#FBB086] transition-colors truncate">
                               {fav.nombre}
                             </p>
                             <p class="text-[11.5px] font-medium text-white/65 truncate">
@@ -816,7 +824,7 @@
                             </p>
                           </div>
                         </div>
-                        <span class="w-8 h-8 rounded-full bg-white/14 group-hover:bg-[#CC4F1C] text-white flex items-center justify-center shrink-0 transition-all">
+                        <span class="w-9 h-9 rounded-full bg-white/14 group-hover:bg-[#CC4F1C] text-white flex items-center justify-center shrink-0 transition-all">
                           <ArrowRight class="w-4 h-4" />
                         </span>
                       </button>
@@ -993,9 +1001,9 @@
     <!-- Toast Global -->
     {#if toastMessage}
       <div
-        transition:fly={{ y: -16, duration: 220 }}
+        transition:fly={{ y: 20, duration: 220 }}
         role="status"
-        class="fixed top-[86px] left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-[380px] rounded-[20px] bg-[#111317] text-white px-4 py-3 border border-white/15 shadow-[0_16px_38px_rgba(17,19,23,0.32)] flex items-center gap-2.5"
+        class="fixed bottom-6 left-6 z-50 max-w-[360px] rounded-[20px] bg-[#111317] text-white px-4 py-3 border border-white/15 shadow-[0_16px_38px_rgba(17,19,23,0.32)] flex items-center gap-2.5"
       >
         <CheckCircle2 class="w-4 h-4 text-[#F5925B] shrink-0" />
         <p class="text-[12.5px] font-semibold text-white/95 leading-snug">{toastMessage}</p>
