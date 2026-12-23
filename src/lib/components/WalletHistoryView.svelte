@@ -1060,27 +1060,27 @@
           {#if r.estado === 'resuelto'}
             <p class="px-3.5 py-2.5 rounded-xl bg-[#ECFDF3] border border-[#BBF7D0] text-[#166534] text-[12.5px] font-semibold flex items-center gap-2">
               <CheckCircle2 class="w-4 h-4 shrink-0 text-[#16A34A]" />
-              <span>La central dio este reclamo por resuelto. Si escribís abajo, se vuelve a abrir.</span>
+              <span>La central dio este reclamo por resuelto. Si el problema sigue, hacé un reclamo nuevo.</span>
             </p>
+          {:else}
+            <form onsubmit={enviarRespuestaReclamo} class="flex items-end gap-2">
+              <textarea
+                rows="2"
+                maxlength={LARGO_MAX_RECLAMO}
+                bind:value={mensajeReclamoInput}
+                placeholder="Escribile a la central…"
+                class="flex-1 px-4 py-2.5 rounded-2xl bg-[#F7F4F0] border border-[#DCD5CC] text-[13.5px] text-[#111317] focus:outline-none focus:border-[#CC4F1C] focus:bg-white resize-none"
+              ></textarea>
+              <button
+                type="submit"
+                disabled={!mensajeReclamoInput.trim() || enviandoMensajeReclamo}
+                class="h-11 px-4 rounded-2xl bg-[#CC4F1C] hover:bg-[#B33F11] text-white font-bold text-[13px] flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+              >
+                <Send class="w-3.5 h-3.5" />
+                Enviar
+              </button>
+            </form>
           {/if}
-
-          <form onsubmit={enviarRespuestaReclamo} class="flex items-end gap-2">
-            <textarea
-              rows="2"
-              maxlength={LARGO_MAX_RECLAMO}
-              bind:value={mensajeReclamoInput}
-              placeholder="Escribile a la central…"
-              class="flex-1 px-4 py-2.5 rounded-2xl bg-[#F7F4F0] border border-[#DCD5CC] text-[13.5px] text-[#111317] focus:outline-none focus:border-[#CC4F1C] focus:bg-white resize-none"
-            ></textarea>
-            <button
-              type="submit"
-              disabled={!mensajeReclamoInput.trim() || enviandoMensajeReclamo}
-              class="h-11 px-4 rounded-2xl bg-[#CC4F1C] hover:bg-[#B33F11] text-white font-bold text-[13px] flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
-            >
-              <Send class="w-3.5 h-3.5" />
-              Enviar
-            </button>
-          </form>
         </div>
       {/if}
     </section>
