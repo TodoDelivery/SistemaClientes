@@ -24,6 +24,7 @@
     SUPABASE_ANON_KEY,
     SUPABASE_URL,
     supabase,
+    urlFotoCadete,
     type CadeteInfo,
     type ClienteSesion,
     type EstadoPedido,
@@ -55,6 +56,7 @@
     recordarAhoraNo,
     sincronizarAvisos
   } from '$lib/services/avisosPush';
+  import FotoPerfil from './FotoPerfil.svelte';
   import { notificationsStore } from '$lib/stores/notifications.svelte';
   import TrackingMap from './TrackingMap.svelte';
   import QuickReclamoModal from './QuickReclamoModal.svelte';
@@ -125,6 +127,7 @@
     vehiculo: string;
     patente: string;
     telefono: string;
+    foto: string;
   } | null>(null);
   let nombreOfertado = $state('');
   const cacheNombresOfertados = new Map<number, string>();
@@ -382,7 +385,7 @@
 
     void supabase
       .from('Cadetes')
-      .select('id_cad, nombre_cad, alias_cad, telef_cad, vehiculo_cad, patente')
+      .select('id_cad, nombre_cad, alias_cad, telef_cad, vehiculo_cad, patente, foto_cad')
       .eq('id_cad', idCad)
       .maybeSingle()
       .then(({ data }) => {
@@ -393,7 +396,8 @@
           nombre: c.nombre_cad || c.alias_cad || `Cadete #${c.id_cad}`,
           vehiculo: c.vehiculo_cad || '',
           patente: c.patente || '',
-          telefono: c.telef_cad || ''
+          telefono: c.telef_cad || '',
+          foto: urlFotoCadete(c.foto_cad)
         };
       });
   });
@@ -1166,8 +1170,9 @@
           >
             <div class="flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
-                <div class="w-11 h-11 rounded-full bg-white text-[#111317] flex items-center justify-center text-sm font-extrabold shrink-0">
+                <div class="relative w-11 h-11 rounded-full bg-white text-[#111317] flex items-center justify-center text-sm font-extrabold shrink-0">
                   {iniciales(cadeteDatos?.nombre)}
+                  <FotoPerfil src={cadeteDatos?.foto} />
                 </div>
                 <div class="min-w-0">
                   <p class="text-[10.5px] font-bold uppercase tracking-wider text-white/60">

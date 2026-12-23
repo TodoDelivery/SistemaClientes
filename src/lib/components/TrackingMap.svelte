@@ -24,6 +24,7 @@
       vehiculo?: string | null;
       patente?: string | null;
       telefono?: string | null;
+      foto?: string;
     } | null;
     direccionOrg?: string;
     direccionDest?: string;
@@ -123,7 +124,8 @@
               rol: 'Tu cadete',
               nombre: cadeteDatos.nombre,
               detalle,
-              telefono: cadeteDatos.telefono || ''
+              telefono: cadeteDatos.telefono || '',
+              foto: cadeteDatos.foto || ''
             }
           : null
     };

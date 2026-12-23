@@ -14,7 +14,7 @@
     Truck,
     XCircle
   } from 'lucide-svelte';
-  import { supabase, type CadeteInfo, type PedidoRow } from '$lib/services/supabase';
+  import { supabase, urlFotoCadete, type CadeteInfo, type PedidoRow } from '$lib/services/supabase';
   import { ESTADOS_BUSQUEDA } from '$lib/services/busqueda';
   import {
     emojiPaquete,
@@ -26,6 +26,7 @@
   } from '$lib/services/sesion';
   import { claveCoords, direccionDeCoords, direccionEnCache } from '$lib/services/direcciones';
   import { cantidadMensajesChat } from '$lib/services/chatPedido';
+  import FotoPerfil from './FotoPerfil.svelte';
   import QuickReclamoModal from './QuickReclamoModal.svelte';
 
   interface Props {
@@ -165,7 +166,7 @@
 
     void supabase
       .from('Cadetes')
-      .select('id_cad, nombre_cad, alias_cad, vehiculo_cad, patente, telef_cad')
+      .select('id_cad, nombre_cad, alias_cad, vehiculo_cad, patente, telef_cad, foto_cad')
       .in('id_cad', ids)
       .then(({ data }) => {
         if (!data?.length) return;
@@ -703,6 +704,11 @@
                         </span>
                         <p class="font-bold text-[#111317] mt-0.5">
                           {paqTexto || 'Paquete'} · {textoModalidad(order.preferencia_vehiculo)} · {textoCadeteDe(order)}
+                          {#if order.id_cadete && cadetesMap[Number(order.id_cadete)]?.foto_cad}
+                            <span class="relative inline-block w-6 h-6 rounded-full align-middle ml-1">
+                              <FotoPerfil src={urlFotoCadete(cadetesMap[Number(order.id_cadete)].foto_cad)} />
+                            </span>
+                          {/if}
                         </p>
                       </div>
 

@@ -32,6 +32,7 @@
     esPedidoEnCurso,
     formatearPesos,
     obtenerFilaCliente,
+    sincronizarFotoCliente,
     primerNombre,
     telefonoPendiente
   } from '$lib/services/sesion';
@@ -344,6 +345,7 @@
       const sesion = armarClienteSesion(user, fila);
       cliente = sesion;
 
+      void sincronizarFotoCliente(user, fila.foto_cliente);
       void notificationsStore.init(sesion.id_cliente);
       void sincronizarAvisos();
       datosCotiz = await obtenerDatosCotizacion();
