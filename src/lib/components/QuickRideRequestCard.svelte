@@ -129,7 +129,9 @@
   }
 
   let activePoint = $state<'origen' | 'destino'>('origen');
-  let searchText = $state('');
+  let originText = $state('');
+  let destText = $state('');
+  const activeSearchText = $derived(activePoint === 'origen' ? originText : destText);
   let searching = $state(false);
   let searchResults = $state<ResultadoDireccion[]>([]);
   let searchEmptyMsg = $state('');
@@ -296,8 +298,13 @@
       direccion: enCache !== undefined ? enCache : 'cargando'
     };
 
-    if (objetivo === 'origen') onChangeOrigin(nuevo);
-    else onChangeDestination(nuevo);
+    if (objetivo === 'origen') {
+      onChangeOrigin(nuevo);
+      originText = enCache ? enCache.titulo : 'Buscando la dirección…';
+    } else {
+      onChangeDestination(nuevo);
+      destText = enCache ? enCache.titulo : 'Buscando la dirección…';
+    }
 
     if (timersDir[objetivo]) clearTimeout(timersDir[objetivo]!);
 
@@ -313,8 +320,13 @@
         const actual = objetivo === 'origen' ? origin : destination;
         if (actual && claveCoords(actual) === clave) {
           const actualizado: PuntoElegido = { lat, lng, direccion: encontrada };
-          if (objetivo === 'origen') onChangeOrigin(actualizado);
-          else onChangeDestination(actualizado);
+          if (objetivo === 'origen') {
+            onChangeOrigin(actualizado);
+            originText = encontrada?.titulo || 'Punto marcado en el mapa';
+          } else {
+            onChangeDestination(actualizado);
+            destText = encontrada?.titulo || 'Punto marcado en el mapa';
+          }
         }
       }, 500);
     }
@@ -328,16 +340,20 @@
     }
   }
 
-  function handleInputSearch() {
+  function handlePointInput(punto: 'origen' | 'destino', val: string) {
+    activePoint = punto;
+    if (punto === 'origen') originText = val;
+    else destText = val;
+
     if (suggestTimer) clearTimeout(suggestTimer);
-    if (!searchText.trim()) {
+    if (!val.trim()) {
       searchToken++;
       showResults = false;
       searchResults = [];
       return;
     }
     suggestTimer = setTimeout(async () => {
-      const q = searchText.trim();
+      const q = val.trim();
       if (q.length < 2) return;
       const token = ++searchToken;
       const sugs = await sugerirDirecciones(q);
@@ -347,16 +363,28 @@
         searchEmptyMsg = '';
         showResults = true;
       } else if (q.length >= 3) {
-        searchEmptyMsg =
-          'No está en el índice local de Pico Truncado. Tocá "Buscar" para buscar en todo el mapa.';
+        searchEmptyMsg = 'Buscando coincidencias…';
         showResults = true;
+        try {
+          const limites = pickerRef?.obtenerLimitesBusqueda() ?? null;
+          const res = await buscarDirecciones(q, limites);
+          if (token !== searchToken) return;
+          searchResults = res;
+          searchEmptyMsg = res.length
+            ? ''
+            : 'No encontramos esa dirección. Probá con calle y número, o marcala en el mapa.';
+        } catch {
+          if (token === searchToken) {
+            searchEmptyMsg = 'No pudimos buscar la dirección. Probá de nuevo o tocá el mapa.';
+          }
+        }
       }
     }, 150);
   }
 
   async function handleFullSearch(enTodoElMapa = false) {
     if (suggestTimer) clearTimeout(suggestTimer);
-    const q = searchText.trim();
+    const q = activeSearchText.trim();
     if (q.length < 3) {
       onToast('Escribí la calle y el número, o el nombre del lugar.');
       return;
@@ -388,7 +416,6 @@
 
   function selectResult(r: ResultadoDireccion) {
     showResults = false;
-    searchText = '';
     fijarPunto(activePoint, { lat: r.lat, lng: r.lng }, { via: 'busqueda', direccionConocida: r.direccion });
     if (r.precision === 'aproximada' || r.precision === 'calle') {
       onToast('Ubicación aproximada: revisá el pin en el mapa y arrastralo si hace falta.');
@@ -434,15 +461,19 @@
 
   function swapLocations() {
     const prevOrg = origin;
+    const prevOrgTxt = originText;
     onChangeOrigin(destination);
     onChangeDestination(prevOrg);
+    originText = destText;
+    destText = prevOrgTxt;
     setTimeout(() => pickerRef?.encuadrar(), 60);
   }
 
   function clearAll() {
     onChangeOrigin(null);
     onChangeDestination(null);
-    searchText = '';
+    originText = '';
+    destText = '';
     showResults = false;
     informPedido = '';
     activePoint = 'origen';
@@ -786,84 +817,6 @@
     </div>
 
     <div class="p-6 space-y-5">
-      <!-- 1. BUSCADOR DE DIRECCIONES REAL (pico_truncado.json + Nominatim) -->
-      <div class="relative">
-        <div
-          role="search"
-          class="flex items-center gap-2 h-12 pl-3.5 pr-1.5 rounded-2xl bg-[#F7F4F0] border border-[#DCD5CC] focus-within:border-[#CC4F1C] focus-within:bg-white transition-colors"
-        >
-          <Search class="w-4 h-4 text-[#5E5851] shrink-0" />
-          <label for="inp-buscar-dir" class="sr-only">Buscar dirección</label>
-          <input
-            id="inp-buscar-dir"
-            type="search"
-            autocomplete="off"
-            bind:value={searchText}
-            oninput={handleInputSearch}
-            onkeydown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                void handleFullSearch(false);
-              } else if (e.key === 'Escape') {
-                showResults = false;
-              }
-            }}
-            placeholder={activePoint === 'origen'
-              ? 'Buscar dirección o comercio de retiro...'
-              : 'Buscar calle y número, esquina o barrio de entrega...'}
-            class="flex-1 min-w-0 h-full bg-transparent text-[14.5px] font-semibold text-[#111317] placeholder:text-[#5E5851] focus:outline-none"
-          />
-          <button
-            type="button"
-            disabled={searching}
-            onclick={() => void handleFullSearch(false)}
-            class="h-9 px-3.5 rounded-xl bg-[#CC4F1C] hover:bg-[#B33F11] text-white font-extrabold text-[12.5px] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {searching ? '...' : 'Buscar'}
-          </button>
-        </div>
-
-        {#if showResults}
-          <ul
-            class="absolute z-40 inset-x-0 mt-1.5 max-h-60 overflow-y-auto rounded-2xl bg-white border border-[#D8D1C8] shadow-[0_18px_40px_rgba(17,19,23,0.16)] divide-y divide-[#EFEAE4]"
-          >
-            {#if searchResults.length === 0}
-              <li class="px-4 py-3 text-[13px] font-medium text-[#5E5851]">
-                {searchEmptyMsg}
-              </li>
-            {:else}
-              {#each searchResults as r, idx (idx)}
-                <li>
-                  <button
-                    type="button"
-                    onclick={() => selectResult(r)}
-                    class="w-full text-left px-4 py-3 hover:bg-[#FDF5F0] transition-colors cursor-pointer"
-                  >
-                    <span class="block text-[13.5px] font-bold text-[#111317] truncate">
-                      {r.direccion.titulo}
-                    </span>
-                    <span class="block text-[11.5px] font-medium text-[#5E5851] truncate">
-                      {[r.detalle, r.direccion.zona].filter(Boolean).join(' · ')}
-                    </span>
-                  </button>
-                </li>
-              {/each}
-              {#if searchText.trim().length >= 3 && searchResults[0]?.fuente === 'indice'}
-                <li>
-                  <button
-                    type="button"
-                    onclick={() => void handleFullSearch(true)}
-                    class="w-full text-left px-4 py-2.5 text-[12px] font-bold text-[#9A330B] hover:bg-[#FDF2EA] transition-colors cursor-pointer"
-                  >
-                    ¿No es ninguna? Buscar "{searchText.trim()}" en todo el mapa
-                  </button>
-                </li>
-              {/if}
-            {/if}
-          </ul>
-        {/if}
-      </div>
-
       <!-- CHIPS DE UBICACIONES FAVORITAS -->
       {#if cliente.favoritas.length > 0}
         <div class="space-y-1.5">
@@ -891,140 +844,210 @@
         </div>
       {/if}
 
-      <!-- 2. SELECTORES DE RETIRO Y ENTREGA CON INDICADOR VERTICAL, GPS Y FAVORITA -->
-      <div class="bg-[#F7F4F0] rounded-[24px] p-4 border border-[#DCD5CC]">
-        <div class="flex items-center gap-3.5">
-          <div class="flex flex-col items-center gap-1 py-1 shrink-0" aria-hidden="true">
-            <span class="w-2.5 h-2.5 rounded-full bg-[#111317]"></span>
-            <span class="w-0.5 h-10 bg-gradient-to-b from-[#111317]/45 to-[#CC4F1C] rounded-full"></span>
-            <span class="w-2.5 h-2.5 rounded-full border-2 border-[#CC4F1C] bg-white"></span>
-          </div>
+      <!-- 2. SELECTORES DE RETIRO Y ENTREGA EDITABLES CON INDICADOR VERTICAL, GPS Y FAVORITA -->
+      <div class="relative">
+        <div class="bg-[#F7F4F0] rounded-[24px] p-4 border border-[#DCD5CC]">
+          <div class="flex items-center gap-3.5">
+            <div class="flex flex-col items-center gap-1 py-1 shrink-0" aria-hidden="true">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#111317]"></span>
+              <span class="w-0.5 h-10 bg-gradient-to-b from-[#111317]/45 to-[#CC4F1C] rounded-full"></span>
+              <span class="w-2.5 h-2.5 rounded-full border-2 border-[#CC4F1C] bg-white"></span>
+            </div>
 
-          <div class="flex-1 min-w-0 space-y-3">
-            <!-- Fila Retiro -->
-            <div class="flex items-center gap-1.5">
-              <button
-                type="button"
-                onclick={() => (activePoint = 'origen')}
-                class={`flex-1 min-w-0 flex items-center gap-3 px-2.5 py-1.5 rounded-2xl text-left transition-all cursor-pointer ${
-                  activePoint === 'origen'
-                    ? 'bg-white ring-1 ring-[#CC4F1C]/40 shadow-2xs'
-                    : 'hover:bg-white/60'
-                }`}
-              >
-                <span class="min-w-0 flex-1">
-                  <span class="block text-[10.5px] font-bold uppercase tracking-wider text-[#554F49]">
+            <div class="flex-1 min-w-0 space-y-3">
+              <!-- Fila Retiro (Input editable) -->
+              <div class="flex items-center gap-1.5">
+                <div
+                  class={`flex-1 min-w-0 px-3 py-2 rounded-2xl border transition-all ${
+                    activePoint === 'origen'
+                      ? 'bg-white border-[#CC4F1C] ring-2 ring-[#CC4F1C]/20 shadow-2xs'
+                      : 'bg-white/60 border-transparent hover:bg-white'
+                  }`}
+                >
+                  <label
+                    for="input-origen"
+                    class="block text-[10.5px] font-bold uppercase tracking-wider text-[#554F49]"
+                  >
                     Punto de retiro
-                  </span>
-                  <span class={`block text-[14.5px] font-semibold truncate mt-0.5 ${origin ? 'text-[#111317]' : 'text-[#5E5851]'}`}>
-                    {textoOrigen.titulo}
-                  </span>
-                  <span class="block text-[11.5px] font-medium text-[#5E5851] truncate">
-                    {textoOrigen.zona}
-                  </span>
-                </span>
-              </button>
+                  </label>
+                  <input
+                    id="input-origen"
+                    type="text"
+                    autocomplete="off"
+                    value={originText}
+                    onfocus={() => {
+                      activePoint = 'origen';
+                      if (!originText.trim()) showResults = false;
+                    }}
+                    oninput={(e) => handlePointInput('origen', e.currentTarget.value)}
+                    onkeydown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleFullSearch(false);
+                      } else if (e.key === 'Escape') {
+                        showResults = false;
+                      }
+                    }}
+                    placeholder="¿Dónde retiramos?"
+                    class="w-full bg-transparent text-[14.5px] font-semibold text-[#111317] placeholder:text-[#5E5851] focus:outline-none mt-0.5"
+                  />
+                </div>
 
-              {#if origin}
-                {@const favOrg = favoritaCercana(origin)}
+                {#if origin}
+                  {@const favOrg = favoritaCercana(origin)}
+                  <button
+                    type="button"
+                    onclick={() => abrirGuardarFavorita('origen')}
+                    title={favOrg ? `En favoritas: ${favOrg.nombre}` : 'Guardar retiro en favoritas'}
+                    class="w-9 h-9 rounded-xl bg-white border border-[#DCD5CC] flex items-center justify-center shrink-0 hover:border-[#CC4F1C] cursor-pointer"
+                  >
+                    <Star class={`w-4 h-4 ${favOrg ? 'text-[#F59E0B] fill-[#F59E0B]' : 'text-[#5E5851]'}`} />
+                  </button>
+                {/if}
+
                 <button
                   type="button"
-                  onclick={() => abrirGuardarFavorita('origen')}
-                  title={favOrg ? `En favoritas: ${favOrg.nombre}` : 'Guardar retiro en favoritas'}
-                  class="w-9 h-9 rounded-xl bg-white border border-[#DCD5CC] flex items-center justify-center shrink-0 hover:border-[#CC4F1C] cursor-pointer"
+                  disabled={gpsLoading === 'origen'}
+                  onclick={() => usarMiUbicacion('origen')}
+                  title="Usar mi ubicación actual para retiro"
+                  class="w-9 h-9 rounded-xl bg-white border border-[#DCD5CC] text-[#CC4F1C] flex items-center justify-center shrink-0 hover:bg-[#FDF2EA] hover:border-[#CC4F1C] cursor-pointer disabled:opacity-50"
                 >
-                  <Star class={`w-4 h-4 ${favOrg ? 'text-[#F59E0B] fill-[#F59E0B]' : 'text-[#5E5851]'}`} />
+                  <LocateFixed class={`w-4 h-4 ${gpsLoading === 'origen' ? 'animate-spin' : ''}`} />
                 </button>
-              {/if}
+              </div>
 
-              <button
-                type="button"
-                disabled={gpsLoading === 'origen'}
-                onclick={() => usarMiUbicacion('origen')}
-                title="Usar mi ubicación actual para retiro"
-                class="w-9 h-9 rounded-xl bg-white border border-[#DCD5CC] text-[#CC4F1C] flex items-center justify-center shrink-0 hover:bg-[#FDF2EA] hover:border-[#CC4F1C] cursor-pointer disabled:opacity-50"
-              >
-                <LocateFixed class={`w-4 h-4 ${gpsLoading === 'origen' ? 'animate-spin' : ''}`} />
-              </button>
-            </div>
+              <div class="h-px bg-[#DDD6CD]"></div>
 
-            <div class="h-px bg-[#DDD6CD]"></div>
-
-            <!-- Fila Entrega -->
-            <div class="flex items-center gap-1.5">
-              <button
-                type="button"
-                onclick={() => (activePoint = 'destino')}
-                class={`flex-1 min-w-0 flex items-center gap-3 px-2.5 py-1.5 rounded-2xl text-left transition-all cursor-pointer ${
-                  activePoint === 'destino'
-                    ? 'bg-white ring-1 ring-[#CC4F1C]/40 shadow-2xs'
-                    : 'hover:bg-white/60'
-                }`}
-              >
-                <span class="min-w-0 flex-1">
-                  <span class="block text-[10.5px] font-bold uppercase tracking-wider text-[#554F49]">
+              <!-- Fila Entrega (Input editable) -->
+              <div class="flex items-center gap-1.5">
+                <div
+                  class={`flex-1 min-w-0 px-3 py-2 rounded-2xl border transition-all ${
+                    activePoint === 'destino'
+                      ? 'bg-white border-[#CC4F1C] ring-2 ring-[#CC4F1C]/20 shadow-2xs'
+                      : 'bg-white/60 border-transparent hover:bg-white'
+                  }`}
+                >
+                  <label
+                    for="input-destino"
+                    class="block text-[10.5px] font-bold uppercase tracking-wider text-[#554F49]"
+                  >
                     Destino de entrega
-                  </span>
-                  <span class={`block text-[14.5px] font-semibold truncate mt-0.5 ${destination ? 'text-[#111317]' : 'text-[#5E5851]'}`}>
-                    {textoDestino.titulo}
-                  </span>
-                  <span class="block text-[11.5px] font-medium text-[#5E5851] truncate">
-                    {textoDestino.zona}
-                  </span>
-                </span>
-              </button>
+                  </label>
+                  <input
+                    id="input-destino"
+                    type="text"
+                    autocomplete="off"
+                    value={destText}
+                    onfocus={() => {
+                      activePoint = 'destino';
+                      if (!destText.trim()) showResults = false;
+                    }}
+                    oninput={(e) => handlePointInput('destino', e.currentTarget.value)}
+                    onkeydown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleFullSearch(false);
+                      } else if (e.key === 'Escape') {
+                        showResults = false;
+                      }
+                    }}
+                    placeholder="¿Dónde entregamos?"
+                    class="w-full bg-transparent text-[14.5px] font-semibold text-[#111317] placeholder:text-[#5E5851] focus:outline-none mt-0.5"
+                  />
+                </div>
 
-              {#if destination}
-                {@const favDest = favoritaCercana(destination)}
+                {#if destination}
+                  {@const favDest = favoritaCercana(destination)}
+                  <button
+                    type="button"
+                    onclick={() => abrirGuardarFavorita('destino')}
+                    title={favDest ? `En favoritas: ${favDest.nombre}` : 'Guardar entrega en favoritas'}
+                    class="w-9 h-9 rounded-xl bg-white border border-[#DCD5CC] flex items-center justify-center shrink-0 hover:border-[#CC4F1C] cursor-pointer"
+                  >
+                    <Star class={`w-4 h-4 ${favDest ? 'text-[#F59E0B] fill-[#F59E0B]' : 'text-[#5E5851]'}`} />
+                  </button>
+                {/if}
+
                 <button
                   type="button"
-                  onclick={() => abrirGuardarFavorita('destino')}
-                  title={favDest ? `En favoritas: ${favDest.nombre}` : 'Guardar entrega en favoritas'}
-                  class="w-9 h-9 rounded-xl bg-white border border-[#DCD5CC] flex items-center justify-center shrink-0 hover:border-[#CC4F1C] cursor-pointer"
+                  disabled={gpsLoading === 'destino'}
+                  onclick={() => usarMiUbicacion('destino')}
+                  title="Usar mi ubicación actual para entrega"
+                  class="w-9 h-9 rounded-xl bg-white border border-[#DCD5CC] text-[#CC4F1C] flex items-center justify-center shrink-0 hover:bg-[#FDF2EA] hover:border-[#CC4F1C] cursor-pointer disabled:opacity-50"
                 >
-                  <Star class={`w-4 h-4 ${favDest ? 'text-[#F59E0B] fill-[#F59E0B]' : 'text-[#5E5851]'}`} />
+                  <LocateFixed class={`w-4 h-4 ${gpsLoading === 'destino' ? 'animate-spin' : ''}`} />
                 </button>
-              {/if}
-
-              <button
-                type="button"
-                disabled={gpsLoading === 'destino'}
-                onclick={() => usarMiUbicacion('destino')}
-                title="Usar mi ubicación actual para entrega"
-                class="w-9 h-9 rounded-xl bg-white border border-[#DCD5CC] text-[#CC4F1C] flex items-center justify-center shrink-0 hover:bg-[#FDF2EA] hover:border-[#CC4F1C] cursor-pointer disabled:opacity-50"
-              >
-                <LocateFixed class={`w-4 h-4 ${gpsLoading === 'destino' ? 'animate-spin' : ''}`} />
-              </button>
+              </div>
             </div>
+
+            <button
+              type="button"
+              disabled={!origin && !destination}
+              onclick={swapLocations}
+              title="Invertir retiro y entrega"
+              class="w-9 h-9 rounded-full bg-white border border-[#D4CCC2] flex items-center justify-center text-[#111317] hover:bg-[#CC4F1C] hover:border-[#CC4F1C] hover:text-white transition-colors shrink-0 disabled:opacity-45 cursor-pointer shadow-2xs"
+            >
+              <ArrowUpDown class="w-4 h-4" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            disabled={!origin && !destination}
-            onclick={swapLocations}
-            title="Invertir retiro y entrega"
-            class="w-9 h-9 rounded-full bg-white border border-[#D4CCC2] flex items-center justify-center text-[#111317] hover:bg-[#CC4F1C] hover:border-[#CC4F1C] hover:text-white transition-colors shrink-0 disabled:opacity-45 cursor-pointer shadow-2xs"
-          >
-            <ArrowUpDown class="w-4 h-4" />
-          </button>
+          <div class="mt-3 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onclick={alternarMapa}
+              aria-expanded={mapVisible}
+              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#DCD5CC] hover:border-[#CC4F1C] text-[12px] font-bold text-[#111317] transition-colors cursor-pointer"
+            >
+              <MapIcon class="w-3.5 h-3.5 text-[#CC4F1C]" />
+              <span>{mapVisible ? 'Ocultar mapa' : bothSelected ? 'Ver el recorrido' : 'Marcar en el mapa'}</span>
+            </button>
+            {#if !mapVisible && cotizacion}
+              <span class="text-[12px] font-extrabold text-[#3D3833] tabular-nums">
+                {cotizacion.distKm.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km · ~{cotizacion.etaMinutos} min
+              </span>
+            {/if}
+          </div>
         </div>
 
-        <div class="mt-3 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onclick={alternarMapa}
-            aria-expanded={mapVisible}
-            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#DCD5CC] hover:border-[#CC4F1C] text-[12px] font-bold text-[#111317] transition-colors cursor-pointer"
+        {#if showResults}
+          <ul
+            class="absolute z-40 inset-x-0 mt-1.5 max-h-60 overflow-y-auto rounded-2xl bg-white border border-[#D8D1C8] shadow-[0_18px_40px_rgba(17,19,23,0.16)] divide-y divide-[#EFEAE4]"
           >
-            <MapIcon class="w-3.5 h-3.5 text-[#CC4F1C]" />
-            <span>{mapVisible ? 'Ocultar mapa' : bothSelected ? 'Ver el recorrido' : 'Marcar en el mapa'}</span>
-          </button>
-          {#if !mapVisible && cotizacion}
-            <span class="text-[12px] font-extrabold text-[#3D3833] tabular-nums">
-              {cotizacion.distKm.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km · ~{cotizacion.etaMinutos} min
-            </span>
-          {/if}
-        </div>
+            {#if searchResults.length === 0}
+              <li class="px-4 py-3 text-[13px] font-medium text-[#5E5851]">
+                {searchEmptyMsg}
+              </li>
+            {:else}
+              {#each searchResults as r, idx (idx)}
+                <li>
+                  <button
+                    type="button"
+                    onclick={() => selectResult(r)}
+                    class="w-full text-left px-4 py-3 hover:bg-[#FDF5F0] transition-colors cursor-pointer"
+                  >
+                    <span class="block text-[13.5px] font-bold text-[#111317] truncate">
+                      {r.direccion.titulo}
+                    </span>
+                    <span class="block text-[11.5px] font-medium text-[#5E5851] truncate">
+                      {[r.detalle, r.direccion.zona].filter(Boolean).join(' · ')}
+                    </span>
+                  </button>
+                </li>
+              {/each}
+              {#if activeSearchText.trim().length >= 3 && searchResults[0]?.fuente === 'indice'}
+                <li>
+                  <button
+                    type="button"
+                    onclick={() => void handleFullSearch(true)}
+                    class="w-full text-left px-4 py-2.5 text-[12px] font-bold text-[#9A330B] hover:bg-[#FDF2EA] transition-colors cursor-pointer"
+                  >
+                    ¿No es ninguna? Buscar "{activeSearchText.trim()}" en todo el mapa
+                  </button>
+                </li>
+              {/if}
+            {/if}
+          </ul>
+        {/if}
       </div>
 
       <!-- MAPA (aparece al tocar "Marcar en el mapa" o al tener los dos puntos, como el demo) -->

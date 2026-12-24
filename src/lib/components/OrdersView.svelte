@@ -26,6 +26,7 @@
   } from '$lib/services/sesion';
   import { claveCoords, direccionDeCoords, direccionEnCache } from '$lib/services/direcciones';
   import { cantidadMensajesChat } from '$lib/services/chatPedido';
+  import LogoTD from './LogoTD.svelte';
   import QuickReclamoModal from './QuickReclamoModal.svelte';
 
   interface Props {
@@ -331,55 +332,98 @@
         </div>
       </div>
 
-      <!-- STYLIZED MINIMALIST TRUCK SILHOUETTE -->
+      <!-- STYLIZED MINIMALIST TRUCK SILHOUETTE (Unified coordinate-aligned cab, robust chassis & 3 wheels) -->
       <div class="relative z-10">
-        <div class="flex items-end gap-1.5 sm:gap-2.5">
-          <!-- Truck Cab -->
-          <div class={`${mobilePreview ? 'w-[74px]' : 'w-[78px] sm:w-[138px]'} shrink-0 flex flex-col justify-end`}>
-            <svg
-              viewBox="0 0 140 138"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              class="w-full h-auto block"
-              aria-hidden="true"
-            >
-              <path
-                d="M134 18 H68 C48 18 35 28 28 45 L14 78 C11 84 10 90 10 97 V112 C10 116 13 119 17 119 H134 V18 Z"
-                fill="#1D2129"
-                stroke="#323845"
-                stroke-width="2"
-              />
-              <path
-                d="M66 28 H94 V61 H33 L42 42 C46 33 55 28 66 28 Z"
-                fill="#0D1014"
-                stroke="#3C4454"
-                stroke-width="1.5"
-              />
-              <path
-                d="M10 80 L48 68 H134 V100 H10 V80 Z"
-                fill="#FFFFFF"
-                fill-opacity="0.96"
-              />
-              <path
-                d="M42 96 C62 84 86 78 134 78 V88 C94 88 68 94 48 106 L42 96 Z"
-                fill="#CC4F1C"
-              />
-              <rect x="11" y="96" width="14" height="6" rx="3" fill="#F5925B" />
-              <rect x="8" y="106" width="126" height="12" rx="4" fill="#15181F" stroke="#2D3340" stroke-width="1.5" />
-              <text
-                x="92"
-                y="75"
-                fill="#111317"
-                font-size="11"
-                font-weight="800"
-                font-family="Plus Jakarta Sans, sans-serif"
+        <div class="flex items-end gap-0">
+          <!-- Cab + Front Chassis + Front Wheel (single SVG) -->
+          <div class={`${mobilePreview ? 'w-[82px]' : 'w-[86px] sm:w-[158px]'} shrink-0 relative -mr-[2px] z-10`}>
+            <div class="relative w-full">
+              <svg
+                viewBox="0 0 160 194"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                class="w-full h-auto block"
+                aria-hidden="true"
               >
-                TD
-              </text>
-              <circle cx="72" cy="118" r="19" fill="#0C0E12" stroke="#2D3340" stroke-width="2.5" />
-              <circle cx="72" cy="118" r="10" fill="#232833" stroke="#525B6B" stroke-width="1.5" />
-              <circle cx="72" cy="118" r="3.5" fill="#F5925B" />
-            </svg>
+                <defs>
+                  <linearGradient id="tdCabStripe" x1="14" y1="116" x2="158" y2="108" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#CC4F1C" />
+                    <stop offset="100%" stop-color="#F5925B" />
+                  </linearGradient>
+                  <linearGradient id="tdGlass" x1="30" y1="26" x2="96" y2="74" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#1E232D" />
+                    <stop offset="100%" stop-color="#0C0F14" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Main Ivory Cab Body (base at y=138, sitting directly on chassis) -->
+                <path
+                  d="M158 22 H78 C54 22 39 34 30 56 L14 92 C11 99 10 106 10 114 V138 H158 V22 Z"
+                  fill="#FAF8F5"
+                  stroke="#DED8D0"
+                  stroke-width="2"
+                />
+
+                <!-- Windshield & Side Window -->
+                <path
+                  d="M74 32 H102 C105 32 107 34 107 37 V68 C107 71 105 73 102 73 H34 L45 48 C50 37 61 32 74 32 Z"
+                  fill="url(#tdGlass)"
+                  stroke="#2C3340"
+                  stroke-width="1.5"
+                />
+                <path d="M54 36 L68 36 L52 70 L39 70 Z" fill="#FFFFFF" fill-opacity="0.12" />
+
+                <!-- Side Mirror -->
+                <rect x="30" y="64" width="7" height="16" rx="3" fill="#262C38" stroke="#3E4758" stroke-width="1.2" />
+
+                <!-- Door Seam & Handle -->
+                <path d="M112 32 V132" stroke="#DED8D0" stroke-width="1.5" />
+                <rect x="122" y="84" width="11" height="3.5" rx="1.75" fill="#4B4640" />
+
+                <!-- Lower Orange Brand Stripe (clear of door logo) -->
+                <path
+                  d="M14 114 C46 114 78 108 158 108 V117 C82 117 48 122 14 122 Z"
+                  fill="url(#tdCabStripe)"
+                />
+
+                <!-- Headlight + Soft Glow -->
+                <rect x="10" y="104" width="14" height="7" rx="3.5" fill="#F5925B" />
+                <rect x="12" y="105.5" width="8" height="4" rx="2" fill="#FFF3EB" />
+
+                <!-- Robust Continuous Graphite Chassis (y=138..164) + Front Bumper -->
+                <path
+                  d="M6 130 H160 V162 H6 C4 162 3 160 3 158 V133 C3 131 4 130 6 130 Z"
+                  fill="#262C38"
+                  stroke="#3E4758"
+                  stroke-width="1.5"
+                />
+                <!-- Chassis Side Rail Highlight -->
+                <line x1="8" y1="138" x2="160" y2="138" stroke="#4A5468" stroke-width="1.5" />
+
+                <!-- Boarding Step under Door -->
+                <rect x="120" y="142" width="22" height="7" rx="2" fill="#1B2029" stroke="#4A5468" stroke-width="1.2" />
+
+                <!-- Front Mudguard Arch -->
+                <path
+                  d="M44 162 C44 134 62 120 82 120 C102 120 120 134 120 162 Z"
+                  fill="#141820"
+                  stroke="#3E4758"
+                  stroke-width="1.5"
+                />
+
+                <!-- Front Wheel (centered inside mudguard arch, diameter ~45% of cab height) -->
+                <circle cx="82" cy="162" r="27" fill="#161A22" stroke="#3E4758" stroke-width="2" />
+                <circle cx="82" cy="162" r="21" fill="#0E1117" />
+                <circle cx="82" cy="162" r="14" fill="#2B3240" stroke="#647087" stroke-width="2" />
+                <circle cx="82" cy="162" r="6" fill="#1B2029" stroke="#F5925B" stroke-width="2" />
+                <circle cx="82" cy="162" r="2.2" fill="#F5925B" />
+              </svg>
+
+              <!-- Real LogoTD centered below the cab window, clear of the orange stripe -->
+              <div class="pointer-events-none absolute left-[43%] top-[39%] w-[16%] aspect-square flex items-center justify-center">
+                <LogoTD sinFondo class="w-full h-full" />
+              </div>
+            </div>
           </div>
 
           <!-- Truck Cargo Box (Clean White Container with 3x3 Grid of Last 9 Orders) -->
@@ -474,23 +518,60 @@
               </div>
             </div>
 
-            <!-- Truck Chassis Rail + Rear Dual Wheels -->
-            <div class="flex items-center justify-between px-4 sm:px-8 h-7 relative">
-              <div class="absolute left-0 right-2 top-1 h-2 bg-[#232833] rounded-full"></div>
-              <div class="w-10 h-1.5 bg-[#2F3645] rounded-full relative z-10 mt-1"></div>
-              <div class="flex items-center gap-2 relative z-10 mt-1">
-                <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#0C0E12] border-2 border-[#343B4A] flex items-center justify-center">
-                  <span class="w-3 h-3 rounded-full bg-[#232833] border border-[#F5925B]"></span>
-                </span>
-                <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#0C0E12] border-2 border-[#343B4A] flex items-center justify-center">
-                  <span class="w-3 h-3 rounded-full bg-[#232833] border border-[#F5925B]"></span>
-                </span>
-              </div>
+            <!-- Continuous Robust Graphite Chassis + Fuel Tank + Side Guard + Rear Mudguard & Dual Wheels -->
+            <div class="w-full -mt-[2px]">
+              <svg
+                viewBox="0 0 440 56"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                class="w-full h-auto block"
+                aria-hidden="true"
+              >
+                <!-- Main Continuous Chassis Beam -->
+                <rect x="0" y="0" width="434" height="24" rx="3" fill="#262C38" stroke="#3E4758" stroke-width="1.5" />
+                <line x1="0" y1="6" x2="434" y2="6" stroke="#4A5468" stroke-width="1.5" />
+
+                <!-- Fuel Tank -->
+                <rect x="24" y="6" width="66" height="22" rx="5" fill="#1E242E" stroke="#4A5468" stroke-width="1.5" />
+                <line x1="38" y1="6" x2="38" y2="28" stroke="#3E4758" stroke-width="2" />
+                <line x1="76" y1="6" x2="76" y2="28" stroke="#3E4758" stroke-width="2" />
+
+                <!-- Side Underrun Guard -->
+                <rect x="104" y="10" width="128" height="10" rx="3" fill="#2E3544" stroke="#4A5468" stroke-width="1.2" />
+
+                <!-- Rear Taillight & Mudflap -->
+                <rect x="424" y="4" width="10" height="12" rx="2" fill="#CC4F1C" />
+                <rect x="414" y="18" width="8" height="24" rx="2" fill="#181C24" stroke="#3E4758" stroke-width="1.2" />
+
+                <!-- Rear Dual Mudguard Arch -->
+                <path
+                  d="M250 24 C250 4 266 0 282 0 H376 C392 0 408 4 408 24 Z"
+                  fill="#141820"
+                  stroke="#3E4758"
+                  stroke-width="1.5"
+                />
+
+                <!-- Rear Wheel 1 -->
+                <circle cx="294" cy="27" r="27" fill="#161A22" stroke="#3E4758" stroke-width="2" />
+                <circle cx="294" cy="27" r="21" fill="#0E1117" />
+                <circle cx="294" cy="27" r="14" fill="#2B3240" stroke="#647087" stroke-width="2" />
+                <circle cx="294" cy="27" r="6" fill="#1B2029" stroke="#F5925B" stroke-width="2" />
+                <circle cx="294" cy="27" r="2.2" fill="#F5925B" />
+
+                <!-- Rear Wheel 2 (close together) -->
+                <circle cx="362" cy="27" r="27" fill="#161A22" stroke="#3E4758" stroke-width="2" />
+                <circle cx="362" cy="27" r="21" fill="#0E1117" />
+                <circle cx="362" cy="27" r="14" fill="#2B3240" stroke="#647087" stroke-width="2" />
+                <circle cx="362" cy="27" r="6" fill="#1B2029" stroke="#F5925B" stroke-width="2" />
+                <circle cx="362" cy="27" r="2.2" fill="#F5925B" />
+              </svg>
             </div>
           </div>
         </div>
 
-        <div class="mt-2 h-[2px] w-full bg-gradient-to-r from-transparent via-[#CC4F1C] to-transparent opacity-80"></div>
+        <!-- Soft Floor Shadow + Burnt-Mandarin Road Horizon Line -->
+        <div class="mt-2 h-2 mx-4 rounded-full bg-black/45 blur-[2px]"></div>
+        <div class="mt-1 h-[2px] w-full bg-gradient-to-r from-transparent via-[#CC4F1C] to-transparent opacity-80"></div>
       </div>
     </section>
 

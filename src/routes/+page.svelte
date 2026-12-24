@@ -148,6 +148,31 @@
     { id: 'perfil', label: 'Perfil' }
   ];
 
+  const TAB_ORDER: TopNavTab[] = ['inicio', 'pedidos', 'perfil'];
+  let tabScrollY = $state<Record<TopNavTab, number>>({ inicio: 0, pedidos: 0, perfil: 0 });
+  let swipeContainerEl = $state<HTMLDivElement | null>(null);
+  let swipeDragging = $state(false);
+  let swipeAnimating = $state(false);
+  let swipeOffsetPx = $state(0);
+  let swipeDirection: 'none' | 'horizontal' | 'vertical' = 'none';
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchStartTime = 0;
+  let swipeSnapTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const isSwipingOrAnimating = $derived(
+    activeTab !== 'pedido_activo' && (swipeDragging || swipeAnimating)
+  );
+  const activeTabIndex = $derived(
+    activeTab === 'pedido_activo' ? 0 : Math.max(0, TAB_ORDER.indexOf(activeTab))
+  );
+  const trackTransformStyle = $derived.by(() => {
+    if (!isSwipingOrAnimating) return '';
+    const w = swipeContainerEl?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 375);
+    const x = -activeTabIndex * w + swipeOffsetPx;
+    return `transform: translate3d(${x}px, 0, 0);`;
+  });
+
   function showToast(msg: string) {
     toastMessage = msg;
     if (toastTimer) clearTimeout(toastTimer);
@@ -157,6 +182,9 @@
   }
 
   function navigateToTopTab(tab: TopNavTab) {
+    if (typeof window !== 'undefined' && activeTab !== 'pedido_activo') {
+      tabScrollY[activeTab] = window.scrollY;
+    }
     lastStandardTab = tab;
     activeTab = tab;
     if (tab !== 'perfil') {
@@ -164,6 +192,109 @@
       focusPhoneInProfile = false;
     }
     autoFocusChatInOrder = false;
+    if (typeof window !== 'undefined') {
+      const targetY = tabScrollY[tab] || 0;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
+      });
+    }
+  }
+
+  function shouldIgnoreSwipe(target: EventTarget | null, clientX: number): boolean {
+    if (activeTab === 'pedido_activo' || showNotifPanel || !cliente) return true;
+    if (typeof window === 'undefined' || window.innerWidth >= 768) return true;
+    if (clientX < 24 || clientX > window.innerWidth - 24) return true;
+    if (target instanceof Element) {
+      if (
+        target.closest(
+          '.maplibregl-map, .td-mapa, input, textarea, select, [contenteditable="true"], .sin-scrollbar, .overflow-x-auto, [role="dialog"], [aria-modal="true"]'
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function handleTouchStart(e: TouchEvent) {
+    if (e.touches.length !== 1) {
+      swipeDirection = 'vertical';
+      return;
+    }
+    const t = e.touches[0];
+    if (shouldIgnoreSwipe(e.target, t.clientX)) {
+      swipeDirection = 'vertical';
+      return;
+    }
+    if (swipeSnapTimer) {
+      clearTimeout(swipeSnapTimer);
+      swipeSnapTimer = null;
+    }
+    swipeAnimating = false;
+    swipeDragging = false;
+    swipeOffsetPx = 0;
+    swipeDirection = 'none';
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+    touchStartTime = performance.now();
+  }
+
+  function handleTouchMove(e: TouchEvent) {
+    if (e.touches.length !== 1 || swipeDirection === 'vertical') return;
+    const t = e.touches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+
+    if (swipeDirection === 'none') {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        swipeDirection = 'vertical';
+        return;
+      }
+      swipeDirection = 'horizontal';
+      swipeDragging = true;
+    }
+
+    if (swipeDirection === 'horizontal') {
+      e.preventDefault();
+      const idx = activeTabIndex;
+      const atLeftEdge = idx === 0 && dx > 0;
+      const atRightEdge = idx === TAB_ORDER.length - 1 && dx < 0;
+      swipeOffsetPx = atLeftEdge || atRightEdge ? dx * 0.22 : dx;
+    }
+  }
+
+  function handleTouchEnd() {
+    if (swipeDirection !== 'horizontal' || !swipeDragging) {
+      swipeDirection = 'none';
+      return;
+    }
+    swipeDragging = false;
+    swipeDirection = 'none';
+
+    const w = swipeContainerEl?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 375);
+    const elapsed = Math.max(1, performance.now() - touchStartTime);
+    const velocity = Math.abs(swipeOffsetPx) / elapsed;
+    const idx = activeTabIndex;
+    let targetIdx = idx;
+
+    if ((swipeOffsetPx < -w * 0.3 || (swipeOffsetPx < -35 && velocity > 0.45)) && idx < TAB_ORDER.length - 1) {
+      targetIdx = idx + 1;
+    } else if ((swipeOffsetPx > w * 0.3 || (swipeOffsetPx > 35 && velocity > 0.45)) && idx > 0) {
+      targetIdx = idx - 1;
+    }
+
+    swipeAnimating = true;
+    swipeOffsetPx = 0;
+    if (targetIdx !== idx) {
+      navigateToTopTab(TAB_ORDER[targetIdx]);
+    }
+
+    if (swipeSnapTimer) clearTimeout(swipeSnapTimer);
+    swipeSnapTimer = setTimeout(() => {
+      swipeAnimating = false;
+      swipeSnapTimer = null;
+    }, 290);
   }
 
   async function openOrderById(idPedido: number, irAlChat = false) {
@@ -742,8 +873,48 @@
       {/if}
 
       <!-- Active View Content -->
-      {#if activeTab === 'inicio'}
-        <div in:fly={{ y: 10, duration: 240 }} class="space-y-6">
+      {#if activeTab === 'pedido_activo' && selectedOrder}
+        <ActiveOrderView
+          {cliente}
+          initialOrder={selectedOrder}
+          {activeOrders}
+          autoFocusChat={autoFocusChatInOrder}
+          onSelectOrder={(ord) => (selectedOrder = ord)}
+          onOrderUpdated={upsertOrderInList}
+          onBack={() => (activeTab = lastStandardTab)}
+          onGoNewOrder={() => navigateToTopTab('inicio')}
+          onGoOrdersList={() => navigateToTopTab('pedidos')}
+          onOpenReclamoEnPerfil={(idRec) => {
+            focusReclamoId = idRec;
+            navigateToTopTab('perfil');
+          }}
+          onToast={showToast}
+        />
+      {:else}
+        <div
+          bind:this={swipeContainerEl}
+          ontouchstart={handleTouchStart}
+          ontouchmove={handleTouchMove}
+          ontouchend={handleTouchEnd}
+          ontouchcancel={handleTouchEnd}
+          class={isSwipingOrAnimating ? 'overflow-hidden' : ''}
+        >
+          <div
+            style={trackTransformStyle}
+            class={isSwipingOrAnimating
+              ? `flex items-start ${swipeAnimating && !swipeDragging ? 'transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`
+              : ''}
+          >
+            <!-- PANEL 1: INICIO -->
+            <div
+              inert={activeTab !== 'inicio'}
+              class={isSwipingOrAnimating
+                ? 'w-full shrink-0'
+                : activeTab === 'inicio'
+                  ? 'block'
+                  : 'hidden'}
+            >
+              <div class="space-y-6">
           <!-- FORMULARIO DE PEDIDO + BANNER DE PEDIDOS EN CURSO -->
           <div class={mobilePreview ? 'w-full' : 'max-w-[820px] mx-auto'}>
             <QuickRideRequestCard
@@ -930,60 +1101,62 @@
                 </p>
               </div>
             </article>
+                </div>
+              </div>
+            </div>
+
+            <!-- PANEL 2: PEDIDOS -->
+            <div
+              inert={activeTab !== 'pedidos'}
+              class={isSwipingOrAnimating
+                ? 'w-full shrink-0'
+                : activeTab === 'pedidos'
+                  ? 'block'
+                  : 'hidden'}
+            >
+              <OrdersView
+                {orders}
+                loading={loadingOrders}
+                {mobilePreview}
+                onRefresh={() => {
+                  if (cliente) return cargarPedidosCliente(cliente.id_cliente);
+                }}
+                onOpenOrderDetail={openOrderView}
+                onGoNewOrder={() => navigateToTopTab('inicio')}
+                onOpenReclamoEnPerfil={(idRec) => {
+                  focusReclamoId = idRec;
+                  navigateToTopTab('perfil');
+                }}
+                onToast={showToast}
+              />
+            </div>
+
+            <!-- PANEL 3: PERFIL -->
+            <div
+              inert={activeTab !== 'perfil'}
+              class={isSwipingOrAnimating
+                ? 'w-full shrink-0'
+                : activeTab === 'perfil'
+                  ? 'block'
+                  : 'hidden'}
+            >
+              <WalletHistoryView
+                {cliente}
+                {orders}
+                initialReclamoId={focusReclamoId}
+                focusPhoneField={focusPhoneInProfile}
+                onClienteUpdated={(nuevo) => (cliente = nuevo)}
+                onOpenOrderById={(idPed) => void openOrderById(idPed)}
+                onSignedOut={() => {
+                  cliente = null;
+                  orders = [];
+                  selectedOrder = null;
+                }}
+                onToast={showToast}
+              />
+            </div>
           </div>
         </div>
-      {:else if activeTab === 'pedidos'}
-        <div in:fly={{ y: 8, duration: 200 }}>
-          <OrdersView
-            {orders}
-            loading={loadingOrders}
-            {mobilePreview}
-            onRefresh={() => {
-              if (cliente) return cargarPedidosCliente(cliente.id_cliente);
-            }}
-            onOpenOrderDetail={openOrderView}
-            onGoNewOrder={() => navigateToTopTab('inicio')}
-            onOpenReclamoEnPerfil={(idRec) => {
-              focusReclamoId = idRec;
-              navigateToTopTab('perfil');
-            }}
-            onToast={showToast}
-          />
-        </div>
-      {:else if activeTab === 'perfil'}
-        <div in:fly={{ y: 10, duration: 240 }}>
-          <WalletHistoryView
-            {cliente}
-            {orders}
-            initialReclamoId={focusReclamoId}
-            focusPhoneField={focusPhoneInProfile}
-            onClienteUpdated={(nuevo) => (cliente = nuevo)}
-            onOpenOrderById={(idPed) => void openOrderById(idPed)}
-            onSignedOut={() => {
-              cliente = null;
-              orders = [];
-              selectedOrder = null;
-            }}
-            onToast={showToast}
-          />
-        </div>
-      {:else if selectedOrder}
-        <ActiveOrderView
-          {cliente}
-          initialOrder={selectedOrder}
-          {activeOrders}
-          autoFocusChat={autoFocusChatInOrder}
-          onSelectOrder={(ord) => (selectedOrder = ord)}
-          onOrderUpdated={upsertOrderInList}
-          onBack={() => (activeTab = lastStandardTab)}
-          onGoNewOrder={() => navigateToTopTab('inicio')}
-          onGoOrdersList={() => navigateToTopTab('pedidos')}
-          onOpenReclamoEnPerfil={(idRec) => {
-            focusReclamoId = idRec;
-            navigateToTopTab('perfil');
-          }}
-          onToast={showToast}
-        />
       {/if}
     </main>
 
