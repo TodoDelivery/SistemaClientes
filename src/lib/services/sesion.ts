@@ -56,10 +56,24 @@ export function fotoDeUsuario(user: User | null | undefined): string {
   return meta.avatar_url || meta.picture || '';
 }
 
+/** Foto que se copia en Clientes.foto_cliente: la base solo acepta las de Google (clientes_foto_valida) */
+function fotoGuardable(user: User): string | null {
+  const foto = fotoDeUsuario(user);
+  return /^https:\/\/lh\d+\.googleusercontent\.com\/[A-Za-z0-9_./=-]+$/.test(foto) ? foto : null;
+}
+
+/** Si cambió la foto de Google, actualiza la copia que ven el cadete y la central */
+export async function sincronizarFotoCliente(user: User, guardada: string | null | undefined) {
+  const foto = fotoGuardable(user);
+  if (!foto || foto === guardada) return;
+  const { error } = await supabase.from('Clientes').update({ foto_cliente: foto }).eq('id_cliente', user.id);
+  if (error) console.warn('[Sesión] No se pudo actualizar la foto:', error);
+}
+
 export async function obtenerFilaCliente(idCliente: string) {
   const { data, error } = await supabase
     .from('Clientes')
-    .select('id_cliente, nombre_cliente, telefono_cliente, f_loggueo_cliente, ubicaciones_favs')
+    .select('id_cliente, nombre_cliente, telefono_cliente, f_loggueo_cliente, ubicaciones_favs, foto_cliente')
     .eq('id_cliente', idCliente)
     .maybeSingle();
 
@@ -102,7 +116,8 @@ export async function registrarCliente(
     id_cliente: user.id,
     nombre_cliente: nombre,
     telefono_cliente: telefono,
-    f_loggueo_cliente: new Date().toISOString()
+    f_loggueo_cliente: new Date().toISOString(),
+    foto_cliente: fotoGuardable(user)
   });
 
   if (error && error.code !== '23505') throw error;

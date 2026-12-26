@@ -126,6 +126,6 @@ export function escucharReclamos(
 
 export function errorReclamo(err: unknown): string {
   const msj = String((err as Error)?.message || '');
-  if (/muchos reclamos|vacío|motivo|no es tuyo|iniciar sesión/i.test(msj)) return msj;
+  if (/muchos reclamos|vacío|motivo|no es tuyo|iniciar sesión|ya está resuelto/i.test(msj)) return msj;
   return 'No se pudo enviar. Revisá tu conexión e intentá de nuevo.';
 }

@@ -14,6 +14,10 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   }
 });
 
+/** Foto de perfil del cadete a partir de Cadetes.foto_cad; vacío si no tiene */
+export const urlFotoCadete = (ruta: string | null | undefined): string =>
+  ruta ? `${SUPABASE_URL}/storage/v1/object/public/fotos-cadetes/${ruta}` : '';
+
 export type PreferenciaVehiculo = 'cercano' | 'auto' | 'moto' | 'bicicleta';
 export type TipoVehiculoNormalizado = 'auto' | 'moto' | 'bicicleta';
 
@@ -85,6 +89,7 @@ export interface CadeteInfo {
   telef_cad: string | null;
   vehiculo_cad: string | null;
   patente: string | null;
+  foto_cad?: string | null;
   tipo_vehiculo?: TipoVehiculoNormalizado | null;
 }
 

@@ -449,7 +449,18 @@ export function crearResumenViaje(
     const p = datos.persona;
     $('persona').hidden = !p?.nombre;
     if (p?.nombre) {
-      $('iniciales').textContent = inicialesDe(p.nombre) || '?';
+      const circulo = $('iniciales');
+      circulo.textContent = inicialesDe(p.nombre) || '?';
+      if (p.foto) {
+        // Encima de las iniciales: si la foto no carga, quedan ellas
+        const img = document.createElement('img');
+        img.alt = '';
+        img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit';
+        img.onerror = () => img.remove();
+        img.src = p.foto;
+        circulo.style.position = 'relative';
+        circulo.append(img);
+      }
       $('rol').textContent = p.rol || '';
       $('nombre').textContent = p.nombre;
       $('detalle').textContent = p.detalle || '';
