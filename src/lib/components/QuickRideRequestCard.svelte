@@ -138,6 +138,18 @@
   let showResults = $state(false);
   let searchToken = 0;
   let suggestTimer: ReturnType<typeof setTimeout> | null = null;
+  let origenBoxEl = $state<HTMLDivElement | null>(null);
+  let destinoBoxEl = $state<HTMLDivElement | null>(null);
+
+  function handleWindowPointerDown(e: PointerEvent) {
+    if (!showResults) return;
+    const target = e.target as Node | null;
+    if (!target) return;
+    const activeBox = activePoint === 'origen' ? origenBoxEl : destinoBoxEl;
+    if (activeBox && !activeBox.contains(target)) {
+      showResults = false;
+    }
+  }
 
   // Tarjeta dinámica (como el demo): el mapa aparece al tocar "Marcar en el mapa" o solo al tener los dos
   // puntos; si el cliente lo oculta con los dos puntos marcados, queda oculto hasta que cambie el recorrido.
@@ -357,7 +369,7 @@
       if (q.length < 2) return;
       const token = ++searchToken;
       const sugs = await sugerirDirecciones(q);
-      if (token !== searchToken) return;
+      if (token !== searchToken || activePoint !== punto) return;
       searchResults = sugs;
       if (sugs.length > 0) {
         searchEmptyMsg = '';
@@ -368,7 +380,7 @@
         try {
           const limites = pickerRef?.obtenerLimitesBusqueda() ?? null;
           const res = await buscarDirecciones(q, limites);
-          if (token !== searchToken) return;
+          if (token !== searchToken || activePoint !== punto) return;
           searchResults = res;
           searchEmptyMsg = res.length
             ? ''
@@ -389,6 +401,7 @@
       onToast('Escribí la calle y el número, o el nombre del lugar.');
       return;
     }
+    const punto = activePoint;
     const token = ++searchToken;
     searching = true;
     searchResults = [];
@@ -400,7 +413,7 @@
       const res = enTodoElMapa
         ? await buscarEnMapa(q, limites)
         : await buscarDirecciones(q, limites);
-      if (token !== searchToken) return;
+      if (token !== searchToken || activePoint !== punto) return;
       searchResults = res;
       searchEmptyMsg = res.length
         ? ''
@@ -635,6 +648,50 @@
   );
 </script>
 
+<svelte:window onpointerdown={handleWindowPointerDown} />
+
+{#snippet listaSugerencias()}
+  <ul
+    ontouchstart={(e) => e.stopPropagation()}
+    ontouchmove={(e) => e.stopPropagation()}
+    class="absolute z-50 left-0 right-0 top-full mt-1.5 max-h-[min(15rem,38dvh)] overflow-y-auto overscroll-contain rounded-2xl bg-white border border-[#D8D1C8] shadow-[0_18px_40px_rgba(17,19,23,0.16)] divide-y divide-[#EFEAE4]"
+  >
+    {#if searchResults.length === 0}
+      <li class="px-4 py-3 text-[13px] font-medium text-[#5E5851]">
+        {searchEmptyMsg}
+      </li>
+    {:else}
+      {#each searchResults as r, idx (idx)}
+        <li>
+          <button
+            type="button"
+            onclick={() => selectResult(r)}
+            class="w-full text-left px-4 py-3 hover:bg-[#FDF5F0] transition-colors cursor-pointer"
+          >
+            <span class="block text-[13.5px] font-bold text-[#111317] truncate">
+              {r.direccion.titulo}
+            </span>
+            <span class="block text-[11.5px] font-medium text-[#5E5851] truncate">
+              {[r.detalle, r.direccion.zona].filter(Boolean).join(' · ')}
+            </span>
+          </button>
+        </li>
+      {/each}
+      {#if activeSearchText.trim().length >= 3 && searchResults[0]?.fuente === 'indice'}
+        <li>
+          <button
+            type="button"
+            onclick={() => void handleFullSearch(true)}
+            class="w-full text-left px-4 py-2.5 text-[12px] font-bold text-[#9A330B] hover:bg-[#FDF2EA] transition-colors cursor-pointer"
+          >
+            ¿No es ninguna? Buscar "{activeSearchText.trim()}" en todo el mapa
+          </button>
+        </li>
+      {/if}
+    {/if}
+  </ul>
+{/snippet}
+
 <div class="space-y-4">
   <!-- BANNER DE PEDIDOS EN CURSO (soporta 1 o múltiples pedidos activos sin bloquear pedir otro) -->
   {#if pedidosEnCursoLista.length > 0}
@@ -686,9 +743,9 @@
 
   <!-- TARJETA PRINCIPAL DE SOLICITUD DE ENVÍO -->
   <section
-    class={`rounded-[34px] overflow-hidden transition-colors duration-300 ${
+    class={`rounded-[34px] transition-colors duration-300 ${
       pedidoCreadoVivo
-        ? 'bg-[#111317] text-white border border-white/12 shadow-[0_20px_50px_rgba(17,19,23,0.26)]'
+        ? 'overflow-hidden bg-[#111317] text-white border border-white/12 shadow-[0_20px_50px_rgba(17,19,23,0.26)]'
         : 'bg-white text-[#111317] border border-[#DED8D0] shadow-[0_14px_40px_rgba(17,19,23,0.07)]'
     }`}
   >
@@ -858,7 +915,8 @@
               <!-- Fila Retiro (Input editable) -->
               <div class="flex items-center gap-1.5">
                 <div
-                  class={`flex-1 min-w-0 px-3 py-2 rounded-2xl border transition-all ${
+                  bind:this={origenBoxEl}
+                  class={`relative flex-1 min-w-0 px-3 py-2 rounded-2xl border transition-all ${
                     activePoint === 'origen'
                       ? 'bg-white border-[#CC4F1C] ring-2 ring-[#CC4F1C]/20 shadow-2xs'
                       : 'bg-white/60 border-transparent hover:bg-white'
@@ -876,6 +934,11 @@
                     autocomplete="off"
                     value={originText}
                     onfocus={() => {
+                      if (activePoint !== 'origen') {
+                        showResults = false;
+                        searchResults = [];
+                        searchToken++;
+                      }
                       activePoint = 'origen';
                       if (!originText.trim()) showResults = false;
                     }}
@@ -891,6 +954,9 @@
                     placeholder="¿Dónde retiramos?"
                     class="w-full bg-transparent text-[14.5px] font-semibold text-[#111317] placeholder:text-[#5E5851] focus:outline-none mt-0.5"
                   />
+                  {#if showResults && activePoint === 'origen'}
+                    {@render listaSugerencias()}
+                  {/if}
                 </div>
 
                 {#if origin}
@@ -921,7 +987,8 @@
               <!-- Fila Entrega (Input editable) -->
               <div class="flex items-center gap-1.5">
                 <div
-                  class={`flex-1 min-w-0 px-3 py-2 rounded-2xl border transition-all ${
+                  bind:this={destinoBoxEl}
+                  class={`relative flex-1 min-w-0 px-3 py-2 rounded-2xl border transition-all ${
                     activePoint === 'destino'
                       ? 'bg-white border-[#CC4F1C] ring-2 ring-[#CC4F1C]/20 shadow-2xs'
                       : 'bg-white/60 border-transparent hover:bg-white'
@@ -939,6 +1006,11 @@
                     autocomplete="off"
                     value={destText}
                     onfocus={() => {
+                      if (activePoint !== 'destino') {
+                        showResults = false;
+                        searchResults = [];
+                        searchToken++;
+                      }
                       activePoint = 'destino';
                       if (!destText.trim()) showResults = false;
                     }}
@@ -954,6 +1026,9 @@
                     placeholder="¿Dónde entregamos?"
                     class="w-full bg-transparent text-[14.5px] font-semibold text-[#111317] placeholder:text-[#5E5851] focus:outline-none mt-0.5"
                   />
+                  {#if showResults && activePoint === 'destino'}
+                    {@render listaSugerencias()}
+                  {/if}
                 </div>
 
                 {#if destination}
@@ -1008,46 +1083,6 @@
             {/if}
           </div>
         </div>
-
-        {#if showResults}
-          <ul
-            class="absolute z-40 inset-x-0 mt-1.5 max-h-60 overflow-y-auto rounded-2xl bg-white border border-[#D8D1C8] shadow-[0_18px_40px_rgba(17,19,23,0.16)] divide-y divide-[#EFEAE4]"
-          >
-            {#if searchResults.length === 0}
-              <li class="px-4 py-3 text-[13px] font-medium text-[#5E5851]">
-                {searchEmptyMsg}
-              </li>
-            {:else}
-              {#each searchResults as r, idx (idx)}
-                <li>
-                  <button
-                    type="button"
-                    onclick={() => selectResult(r)}
-                    class="w-full text-left px-4 py-3 hover:bg-[#FDF5F0] transition-colors cursor-pointer"
-                  >
-                    <span class="block text-[13.5px] font-bold text-[#111317] truncate">
-                      {r.direccion.titulo}
-                    </span>
-                    <span class="block text-[11.5px] font-medium text-[#5E5851] truncate">
-                      {[r.detalle, r.direccion.zona].filter(Boolean).join(' · ')}
-                    </span>
-                  </button>
-                </li>
-              {/each}
-              {#if activeSearchText.trim().length >= 3 && searchResults[0]?.fuente === 'indice'}
-                <li>
-                  <button
-                    type="button"
-                    onclick={() => void handleFullSearch(true)}
-                    class="w-full text-left px-4 py-2.5 text-[12px] font-bold text-[#9A330B] hover:bg-[#FDF2EA] transition-colors cursor-pointer"
-                  >
-                    ¿No es ninguna? Buscar "{activeSearchText.trim()}" en todo el mapa
-                  </button>
-                </li>
-              {/if}
-            {/if}
-          </ul>
-        {/if}
       </div>
 
       <!-- MAPA (aparece al tocar "Marcar en el mapa" o al tener los dos puntos, como el demo) -->

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { slide } from "svelte/transition";
   import {
     ArrowRight,
     Check,
@@ -36,6 +37,7 @@
   } from "$lib/services/direcciones";
   import { cantidadMensajesChat } from "$lib/services/chatPedido";
   import LogoTD from "./LogoTD.svelte";
+  import FotoPerfil from "./FotoPerfil.svelte";
   import QuickReclamoModal from "./QuickReclamoModal.svelte";
 
   interface Props {
@@ -64,6 +66,9 @@
 
   let statusFilter = $state<FiltroHistorial>("todos");
   let expandedOrderId = $state<number | null>(null);
+  const reduceMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let listSectionEl = $state<HTMLElement | null>(null);
   let busqueda = $state("");
   let reclamoTarget = $state<PedidoRow | null>(null);
@@ -926,73 +931,84 @@
       {/if}
 
       <!-- HISTORIAL -->
-      <div class="space-y-4">
-        <div class="space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="space-y-3.5">
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
             <div>
               <h2
-                class="text-[16px] font-extrabold text-[#111317] tracking-tight"
+                class="text-[17px] font-extrabold text-[#111317] tracking-tight"
               >
                 Todos tus envíos
               </h2>
-              <p class="text-[12px] font-medium text-[#554F49]">
+              <p class="text-[12.5px] font-semibold text-[#3D3833]">
                 Mostrando {filteredOrders.length} de {orders.length} pedidos registrados
               </p>
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
-              {#each [{ id: "todos", label: "Todos" }, { id: "en_curso", label: "En curso" }, { id: "entregado", label: "Entregados" }, { id: "cancelado", label: "Cancelados" }] as filter (filter.id)}
+              {#each [{ id: "todos", label: "Todos", count: orders.length }, { id: "en_curso", label: "En curso", count: resumen.enCurso }, { id: "entregado", label: "Entregados", count: resumen.entregados }, { id: "cancelado", label: "Cancelados", count: resumen.cancelados }] as filter (filter.id)}
                 {@const active = statusFilter === filter.id}
                 <button
                   type="button"
                   onclick={() => (statusFilter = filter.id as FiltroHistorial)}
                   aria-pressed={active}
-                  class={`px-3 py-1.5 rounded-full text-[11.5px] font-bold border transition-colors cursor-pointer ${
+                  class={`px-3 py-1.5 rounded-full text-[12px] font-bold border-2 transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                     active
                       ? "bg-[#111317] text-white border-[#111317]"
-                      : "bg-white text-[#4B4640] border-[#DCD5CC] hover:border-[#CC4F1C]"
+                      : "bg-white text-[#111317] border-[#B8AEA2] hover:border-[#CC4F1C]"
                   }`}
                 >
-                  {filter.label}
+                  <span>{filter.label}</span>
+                  <span
+                    class={`px-1.5 py-0.2 rounded-full text-[11px] font-extrabold tabular-nums ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-[#EFE9E1] text-[#3D3833]"
+                    }`}
+                  >
+                    {filter.count}
+                  </span>
                 </button>
               {/each}
             </div>
           </div>
 
           <div
-            class="flex items-center gap-2 h-10 px-3.5 rounded-full bg-white border border-[#DCD5CC] focus-within:border-[#CC4F1C] transition-colors"
+            class="flex items-center gap-2 h-11 px-3.5 rounded-full bg-white border-2 border-[#B8AEA2] focus-within:border-[#CC4F1C] transition-colors"
           >
-            <Search class="w-4 h-4 text-[#5E5851] shrink-0" />
+            <Search class="w-4 h-4 text-[#3D3833] shrink-0" />
             <label for="buscar-pedido" class="sr-only">Buscar pedido</label>
             <input
               id="buscar-pedido"
               type="search"
               bind:value={busqueda}
               placeholder="Buscar por número, descripción o dirección"
-              class="flex-1 min-w-0 h-full bg-transparent text-[13px] font-medium text-[#111317] placeholder:text-[#666058] focus:outline-none"
+              class="flex-1 min-w-0 h-full bg-transparent text-[13.5px] font-semibold text-[#111317] placeholder:text-[#4B4640] focus:outline-none"
             />
           </div>
         </div>
 
         {#if loading && orders.length === 0}
-          <ul class="divide-y divide-[#EFEAE4]">
-            {#each [1, 2, 3] as sk (sk)}
-              <li
-                class="px-4 sm:px-5 py-4 animate-pulse flex items-center gap-3"
-              >
-                <div class="w-10 h-10 rounded-xl bg-[#EFEAE4] shrink-0"></div>
-                <div class="flex-1 space-y-2">
-                  <div class="h-3.5 w-2/3 bg-[#EFEAE4] rounded"></div>
-                  <div class="h-3 w-1/2 bg-[#EFEAE4] rounded"></div>
-                </div>
-                <div class="h-4 w-16 bg-[#EFEAE4] rounded"></div>
-              </li>
-            {/each}
-          </ul>
+          <div class="rounded-[22px] bg-[#EFE9E1] border border-[#D8CFC3] p-2 sm:p-4">
+            <ul class="space-y-2.5">
+              {#each [1, 2, 3] as sk (sk)}
+                <li
+                  class="rounded-2xl bg-white border border-[#CFC5B8] px-3.5 py-4 animate-pulse flex items-center gap-3"
+                >
+                  <div class="w-10 h-10 rounded-xl bg-[#EFEAE4] shrink-0"></div>
+                  <div class="flex-1 space-y-2">
+                    <div class="h-3.5 w-2/3 bg-[#EFEAE4] rounded"></div>
+                    <div class="h-3 w-1/2 bg-[#EFEAE4] rounded"></div>
+                  </div>
+                  <div class="h-4 w-16 bg-[#EFEAE4] rounded"></div>
+                </li>
+              {/each}
+            </ul>
+          </div>
         {:else if filteredOrders.length === 0}
-          <div class="px-6 py-12 text-center space-y-2">
+          <div class="rounded-[22px] bg-[#EFE9E1] border border-[#D8CFC3] px-4 py-10 text-center space-y-2">
             <div
-              class="w-12 h-12 mx-auto rounded-2xl bg-[#F7F4F0] border border-[#E4DDD4] flex items-center justify-center"
+              class="w-12 h-12 mx-auto rounded-2xl bg-white border border-[#CFC5B8] flex items-center justify-center"
             >
               <Package class="w-5 h-5 text-[#9A330B]" />
             </div>
@@ -1001,231 +1017,266 @@
                 ? "Todavía no hiciste pedidos"
                 : "No hay pedidos que coincidan"}
             </p>
-            <p class="text-[12.5px] font-medium text-[#5E5851]">
+            <p class="text-[13px] font-medium text-[#3D3833]">
               {orders.length === 0
                 ? "Cuando pidas un envío vas a ver su recorrido, chat y comprobante acá."
                 : "Probá con otro filtro o borrá la búsqueda."}
             </p>
           </div>
         {:else}
-          {#each grupos as grupo (grupo.clave)}
-            <div
-              class="px-4 sm:px-5 py-2 bg-[#FAF8F5] border-b border-[#EFEAE4] flex items-center justify-between"
-            >
-              <span
-                class="text-[11px] font-extrabold uppercase tracking-[0.1em] text-[#5E5851] first-letter:uppercase"
-              >
-                {grupo.titulo}
-              </span>
-              {#if grupo.total > 0}
-                <span class="text-[11px] font-bold text-[#5E5851] tabular-nums">
-                  {formatearPesos(grupo.total)}
-                </span>
-              {/if}
-            </div>
-            <ul
-              class="divide-y divide-[#EFEAE4] border-b border-[#EFEAE4] last:border-b-0"
-            >
-              {#each grupo.pedidos as order (order.id_pedido)}
-                {@const meta = estadoUI(order)}
-                {@const expanded = expandedOrderId === order.id_pedido}
-                {@const cantChat = cantidadMensajesChat(order.Chat_pedido)}
-                {@const dirOrg = textoPuntoPedido(
-                  order.latitud_org,
-                  order.longitud_org,
-                )}
-                {@const dirDest = textoPuntoPedido(
-                  order.latitud_dest,
-                  order.longitud_dest,
-                )}
-                {@const paqTexto = textoPaquete(order.tipo_paquete)}
-                <li
-                  id={`order-row-${order.id_pedido}`}
-                  class={expanded ? "bg-[#FFFCFA]" : ""}
+          <div class="rounded-[22px] bg-[#EFE9E1] border border-[#D8CFC3] p-2 sm:p-4 space-y-4">
+            {#each grupos as grupo (grupo.clave)}
+              <div class="space-y-2.5">
+                <div
+                  class="px-3.5 py-2.5 rounded-2xl bg-[#E3DBD0] border-2 border-[#2A2F3A] flex items-center justify-between gap-2"
                 >
-                  <button
-                    type="button"
-                    onclick={() => toggleRow(order.id_pedido)}
-                    aria-expanded={expanded}
-                    class="w-full px-4 sm:px-5 py-3.5 text-left hover:bg-[#FAF8F5] transition-colors cursor-pointer flex items-center gap-3"
+                  <span
+                    class="text-[12.5px] font-extrabold uppercase tracking-[0.06em] text-[#111317] first-letter:uppercase"
                   >
-                    <span
-                      class="relative w-10 h-10 rounded-xl bg-[#F7F4F0] border border-[#E4DDD4] flex items-center justify-center shrink-0"
+                    {grupo.titulo}
+                  </span>
+                  <span class="text-[12.5px] font-extrabold text-[#111317] tabular-nums">
+                    {grupo.pedidos.length} {grupo.pedidos.length === 1 ? "envío" : "envíos"}{#if grupo.total > 0} · {formatearPesos(grupo.total)}{/if}
+                  </span>
+                </div>
+                <ul class="space-y-3">
+                  {#each grupo.pedidos as order (order.id_pedido)}
+                    {@const meta = estadoUI(order)}
+                    {@const expanded = expandedOrderId === order.id_pedido}
+                    {@const cantChat = cantidadMensajesChat(order.Chat_pedido)}
+                    {@const dirOrg = textoPuntoPedido(
+                      order.latitud_org,
+                      order.longitud_org,
+                    )}
+                    {@const dirDest = textoPuntoPedido(
+                      order.latitud_dest,
+                      order.longitud_dest,
+                    )}
+                    {@const paqTexto = textoPaquete(order.tipo_paquete)}
+                    {@const esCancelado = meta.categoriaFiltro === "cancelado"}
+                    {@const esEntregado = meta.categoriaFiltro === "entregado"}
+                    {@const talonClass = esEntregado
+                      ? "bg-[#15803D] text-white"
+                      : esCancelado
+                        ? "bg-[#B91C1C] text-white"
+                        : "bg-[#C2410C] text-white"}
+                    {@const selloClass = esEntregado
+                      ? "border-[#15803D] text-[#15803D] bg-[#DCFCE7]/80"
+                      : esCancelado
+                        ? "border-[#B91C1C] text-[#B91C1C] bg-[#FEE2E2]/80"
+                        : "border-[#C2410C] text-[#C2410C] bg-[#FFEDD5]/80"}
+                    {@const selloTexto = esEntregado
+                      ? "ENTREGADO"
+                      : esCancelado
+                        ? "CANCELADO"
+                        : "EN CURSO"}
+                    <li
+                      id={`order-row-${order.id_pedido}`}
+                      class="drop-shadow-[0_4px_10px_rgba(17,19,23,0.12)]"
                     >
-                      {#if meta.categoriaFiltro === "entregado"}
-                        <Check class="w-4 h-4 text-[#16A34A] stroke-[2.6]" />
-                      {:else if meta.categoriaFiltro === "cancelado"}
-                        <XCircle class="w-4 h-4 text-[#DC2626]" />
-                      {:else}
-                        <Clock class="w-4 h-4 text-[#CC4F1C]" />
-                      {/if}
-                    </span>
-
-                    <span class="min-w-0 flex-1">
-                      <span class="flex items-baseline justify-between gap-3">
-                        <span
-                          class="text-[14px] font-extrabold text-[#111317] truncate"
-                        >
-                          {order.inform_pedido || `Envío #${order.id_pedido}`}
-                        </span>
-                        <span
-                          class="text-[14.5px] font-extrabold text-[#111317] tabular-nums shrink-0"
-                        >
-                          {formatearPesos(order.coste_pedido)}
-                        </span>
-                      </span>
-                      <span
-                        class="mt-0.5 block text-[12px] font-medium text-[#4B4640] truncate"
+                      <div class="ticket-recorte rounded-[20px] bg-white overflow-hidden">
+                      <button
+                        type="button"
+                        onclick={() => toggleRow(order.id_pedido)}
+                        aria-expanded={expanded}
+                        class="w-full text-left hover:bg-[#FAF8F5] transition-colors cursor-pointer flex items-stretch focus-visible:outline-2 focus-visible:outline-[#CC4F1C] focus-visible:-outline-offset-2"
                       >
-                        {dirOrg} → {dirDest}
-                      </span>
-                      <span
-                        class="mt-1.5 flex items-center gap-2 text-[11.5px] font-semibold text-[#5E5851]"
-                      >
-                        <span
-                          class={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${meta.pillClass}`}
+                        <!-- Talón lateral con color de estado, número grande y línea troquelada -->
+                        <div
+                          class={`relative w-[78px] sm:w-[92px] shrink-0 px-2 py-3 flex flex-col items-center justify-center text-center border-r-2 border-dashed border-white/50 ${talonClass}`}
                         >
-                          {meta.texto}
-                        </span>
-                        <span class="tabular-nums">
-                          #{order.id_pedido} · {horaPedido(order.fecha_pedido)}
-                        </span>
-                        {#if cantChat > 0}
-                          <span
-                            class="inline-flex items-center gap-1 text-[#9A330B]"
-                            title="Mensajes en el chat del pedido"
-                          >
-                            <MessageSquare class="w-3 h-3" />{cantChat}
+                          <span class="text-[11px] font-bold uppercase tracking-wider text-white/90">
+                            Guía
                           </span>
-                        {/if}
-                      </span>
-                    </span>
-
-                    <ChevronRight
-                      class={`w-4 h-4 text-[#8A847C] shrink-0 transition-transform duration-150 ${expanded ? "rotate-90 text-[#B33F11]" : ""}`}
-                    />
-                  </button>
-
-                  {#if expanded}
-                    <div
-                      class="px-4 pb-4 pt-3 border-t border-[#EFEAE4] bg-[#FCF9F6] space-y-3 text-[12.5px]"
-                    >
-                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <span
-                            class="block text-[10px] font-bold uppercase tracking-wider text-[#5E5851]"
-                          >
-                            Retiro → Entrega
+                          <span class="text-[18px] sm:text-[20px] font-black tabular-nums leading-tight mt-0.5">
+                            #{order.id_pedido}
                           </span>
-                          <p
-                            class="font-bold text-[#111317] mt-0.5 break-words"
-                          >
-                            {dirOrg} → {dirDest}
-                          </p>
                         </div>
 
-                        <div>
-                          <span
-                            class="block text-[10px] font-bold uppercase tracking-wider text-[#5E5851]"
-                          >
-                            Paquete, modalidad y cadete
-                          </span>
-                          <p class="font-bold text-[#111317] mt-0.5">
-                            {paqTexto || "Paquete"} · {textoModalidad(
-                              order.preferencia_vehiculo,
-                            )} · {textoCadeteDe(order)}
-                            {#if order.id_cadete && cadetesMap[Number(order.id_cadete)]?.foto_cad}
+                        <!-- Cuerpo del ticket -->
+                        <div class="min-w-0 flex-1 p-3 sm:p-4 flex flex-col justify-between gap-2">
+                          <div class="flex items-baseline justify-between gap-2">
+                            <div class="flex items-baseline gap-2 flex-wrap">
                               <span
-                                class="relative inline-block w-6 h-6 rounded-full align-middle ml-1"
+                                class={`text-[18px] sm:text-[20px] font-extrabold tabular-nums leading-none ${
+                                  esCancelado ? "text-[#554F49]" : "text-[#111317]"
+                                }`}
                               >
-                                <FotoPerfil
-                                  src={urlFotoCadete(
-                                    cadetesMap[Number(order.id_cadete)]
-                                      .foto_cad,
-                                  )}
-                                />
+                                {formatearPesos(order.coste_pedido)}
+                              </span>
+                              {#if esCancelado && Number(order.coste_pedido) === 0}
+                                <span class="text-[12px] font-bold text-[#554F49]">
+                                  No se cobró
+                                </span>
+                              {/if}
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                              <span class="text-[12.5px] font-bold text-[#3D3833] tabular-nums">
+                                {horaPedido(order.fecha_pedido)}
+                              </span>
+                              <ChevronRight
+                                class={`w-4 h-4 text-[#111317] transition-transform duration-150 ${expanded ? "rotate-90 text-[#CC4F1C]" : ""}`}
+                              />
+                            </div>
+                          </div>
+
+                          <!-- Origen y destino unidos por tramo de ruta vertical -->
+                          <div class="flex items-center gap-2 min-w-0">
+                            <span class="flex flex-col items-center gap-0.5 shrink-0" aria-hidden="true">
+                              <span class="w-2.5 h-2.5 rounded-full bg-[#111317]"></span>
+                              <span class="w-0.5 h-3.5 bg-gradient-to-b from-[#111317]/70 to-[#CC4F1C] rounded-full"></span>
+                              <span class="w-2.5 h-2.5 rounded-full border-2 border-[#CC4F1C] bg-white"></span>
+                            </span>
+                            <div class="min-w-0 flex-1 space-y-0.5">
+                              <p class="text-[13.5px] font-bold text-[#111317] truncate">
+                                {dirOrg}
+                              </p>
+                              <p class="text-[13.5px] font-bold text-[#3D3833] truncate">
+                                {dirDest}
+                              </p>
+                            </div>
+                          </div>
+
+                          <!-- Sello estampado + chat -->
+                          <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                            <span
+                              class={`inline-block px-2.5 py-0.5 rounded-md border-2 uppercase tracking-[0.08em] text-[11.5px] font-black -rotate-2 ${selloClass}`}
+                            >
+                              {selloTexto}
+                            </span>
+                            {#if cantChat > 0}
+                              <span
+                                class="inline-flex items-center gap-1 text-[12px] font-bold text-[#9A330B]"
+                                title="Mensajes en el chat del pedido"
+                              >
+                                <MessageSquare class="w-3.5 h-3.5" />{cantChat}
                               </span>
                             {/if}
-                          </p>
+                          </div>
                         </div>
+                      </button>
 
-                        <div class="sm:text-right">
-                          <span
-                            class="block text-[10px] font-bold uppercase tracking-wider text-[#5E5851]"
-                          >
-                            Monto total del envío
-                          </span>
-                          <p
-                            class="text-[16px] font-extrabold text-[#111317] tabular-nums mt-0.5"
-                          >
-                            {formatearPesos(order.coste_pedido)}
-                          </p>
-                          {#if Number(order.recargo_vehiculo) > 0}
-                            <p
-                              class="text-[11px] font-semibold text-[#5E5851] mt-0.5"
-                            >
-                              Incluye +{formatearPesos(
-                                Number(order.recargo_vehiculo),
-                              )} por {order.vehiculo_asignado || "vehículo"}
-                            </p>
+                      {#if expanded}
+                        <div
+                          transition:slide={{ duration: reduceMotion ? 0 : 220 }}
+                          class="bg-[#111317] text-white p-3.5 sm:p-5 space-y-3.5 text-[13px]"
+                        >
+                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                              <span class="block text-[11.5px] font-bold uppercase tracking-wider text-[#D6CFC7]">
+                                Retiro → Entrega
+                              </span>
+                              <p class="font-bold text-white mt-0.5 break-words">
+                                {dirOrg} → {dirDest}
+                              </p>
+                            </div>
+
+                            <div>
+                              <span class="block text-[11.5px] font-bold uppercase tracking-wider text-[#D6CFC7]">
+                                Paquete, modalidad y cadete
+                              </span>
+                              <p class="font-bold text-white mt-0.5">
+                                {paqTexto || "Paquete"} · {textoModalidad(
+                                  order.preferencia_vehiculo,
+                                )} · {textoCadeteDe(order)}
+                                {#if order.id_cadete && cadetesMap[Number(order.id_cadete)]?.foto_cad}
+                                  <span
+                                    class="relative inline-block w-6 h-6 rounded-full align-middle ml-1"
+                                  >
+                                    <FotoPerfil
+                                      src={urlFotoCadete(
+                                        cadetesMap[Number(order.id_cadete)]
+                                          .foto_cad,
+                                      )}
+                                    />
+                                  </span>
+                                {/if}
+                              </p>
+                            </div>
+                          </div>
+
+                          {#if order.inform_pedido}
+                            <div class="pt-2.5 border-t border-white/15 text-[13px] font-medium text-white">
+                              <span class="font-bold text-[#F5925B]">
+                                Detalle / Indicaciones:
+                              </span>
+                              {order.inform_pedido}
+                            </div>
                           {/if}
-                        </div>
-                      </div>
 
-                      {#if order.inform_pedido}
-                        <div
-                          class="pt-2 border-t border-[#EAE4DC] text-[12px] font-medium text-[#4B4640]"
-                        >
-                          <span class="font-bold text-[#9A330B]">
-                            Detalle / Indicaciones:
-                          </span>
-                          {order.inform_pedido}
+                          {#if order.estado_pedido === "cancelado" && order.motivo_cancelacion}
+                            <div
+                              class="rounded-xl bg-[#7F1D1D] border border-[#F87171]/60 px-3.5 py-2.5 text-[13px] font-semibold text-white"
+                            >
+                              Motivo de cancelación: {order.motivo_cancelacion}
+                            </div>
+                          {/if}
+
+                          <div
+                            class="pt-3 border-t border-dashed border-white/25 flex items-baseline justify-between gap-2"
+                          >
+                            <div>
+                              <span class="text-[12px] font-bold uppercase tracking-wider text-[#D6CFC7]">
+                                Total del envío
+                              </span>
+                              {#if Number(order.recargo_vehiculo) > 0}
+                                <p class="text-[12px] font-semibold text-[#D6CFC7] mt-0.5">
+                                  Incluye +{formatearPesos(Number(order.recargo_vehiculo))} por {order.vehiculo_asignado || "vehículo"}
+                                </p>
+                              {/if}
+                              {#if esCancelado && Number(order.coste_pedido) === 0}
+                                <p class="text-[12px] font-semibold text-[#D6CFC7] mt-0.5">
+                                  No se cobró
+                                </p>
+                              {/if}
+                            </div>
+                            <p
+                              class={`text-[24px] sm:text-[26px] font-extrabold tabular-nums ${
+                                esCancelado ? "text-[#D6CFC7]" : "text-white"
+                              }`}
+                            >
+                              {formatearPesos(order.coste_pedido)}
+                            </p>
+                          </div>
+
+                          <!-- Botones visibles sobre fondo oscuro -->
+                          <div
+                            class="pt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/15"
+                          >
+                            <button
+                              type="button"
+                              onclick={() => (reclamoTarget = order)}
+                              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1C2027] border border-[#F87171]/70 text-[#FECACA] hover:bg-[#7F1D1D] hover:text-white text-[12.5px] font-bold transition-colors cursor-pointer"
+                            >
+                              <Flag class="w-3.5 h-3.5" />
+                              Tuve un problema
+                            </button>
+
+                            <button
+                              type="button"
+                              onclick={() => onOpenOrderDetail(order)}
+                              class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#CC4F1C] hover:bg-[#E05A24] text-white text-[12.5px] font-bold transition-colors cursor-pointer"
+                            >
+                              <MapIcon class="w-3.5 h-3.5" />
+                              <span>
+                                {esPedidoEnCurso(order)
+                                  ? "Abrir seguimiento en vivo"
+                                  : cantChat > 0
+                                    ? `Ver mapa y chat (${cantChat})`
+                                    : "Ver detalle y mapa del recorrido"}
+                              </span>
+                              <ArrowRight class="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       {/if}
-
-                      {#if order.estado_pedido === "cancelado" && order.motivo_cancelacion}
-                        <div
-                          class="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-[12px] font-semibold text-[#B91C1C]"
-                        >
-                          Motivo de cancelación: {order.motivo_cancelacion}
-                        </div>
-                      {/if}
-
-                      <!-- Botones directos al detalle completo con mapa + chat y reclamo (igual que abrir pedido_activo.html) -->
-                      <div
-                        class="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE4DC]"
-                      >
-                        <button
-                          type="button"
-                          onclick={() => (reclamoTarget = order)}
-                          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#FECACA] text-[#B91C1C] hover:bg-[#FEF2F2] text-[12px] font-bold transition-colors cursor-pointer"
-                        >
-                          <Flag class="w-3.5 h-3.5" />
-                          Tuve un problema
-                        </button>
-
-                        <button
-                          type="button"
-                          onclick={() => onOpenOrderDetail(order)}
-                          class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#111317] hover:bg-[#CC4F1C] text-white text-[12px] font-bold transition-colors cursor-pointer"
-                        >
-                          <MapIcon class="w-3.5 h-3.5 text-[#F5925B]" />
-                          <span>
-                            {esPedidoEnCurso(order)
-                              ? "Abrir seguimiento en vivo"
-                              : cantChat > 0
-                                ? `Ver mapa y chat (${cantChat})`
-                                : "Ver detalle y mapa del recorrido"}
-                          </span>
-                          <ArrowRight class="w-3.5 h-3.5" />
-                        </button>
                       </div>
-                    </div>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-          {/each}
+                    </li>
+                  {/each}
+                </ul>
+              </div>
+            {/each}
+          </div>
         {/if}
       </div>
 
@@ -1272,3 +1323,23 @@
     onOpenReclamoEnPerfil(idReclamo);
   }}
 />
+
+<style>
+  .ticket-recorte {
+    --talon-x: 78px;
+    -webkit-mask-image:
+      radial-gradient(circle 8px at var(--talon-x) 0, transparent 7.5px, #000 8px),
+      radial-gradient(circle 8px at var(--talon-x) 100%, transparent 7.5px, #000 8px);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      radial-gradient(circle 8px at var(--talon-x) 0, transparent 7.5px, #000 8px),
+      radial-gradient(circle 8px at var(--talon-x) 100%, transparent 7.5px, #000 8px);
+    mask-composite: intersect;
+  }
+
+  @media (min-width: 640px) {
+    .ticket-recorte {
+      --talon-x: 92px;
+    }
+  }
+</style>

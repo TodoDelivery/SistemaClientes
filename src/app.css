@@ -33,11 +33,24 @@
     --brand-orange-700: #9A330B;     /* Accessible text accent on light surfaces (6.8:1) */
   }
 
+  html,
+  body {
+    touch-action: pan-x pan-y;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
     overflow-x: hidden;
+  }
+
+  @media (max-width: 767px) {
+    input,
+    textarea,
+    select {
+      font-size: max(16px, 1rem) !important;
+    }
   }
 }
 
